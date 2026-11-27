@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -34,14 +34,25 @@ jobs:
           name: mausam-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Publish APK to GitHub Release (version tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      # Push a version tag (v2.7) or a release branch (release/v2.7) to publish.
+      # For a release branch the tag is created on GitHub from versionName.
+      - name: Publish APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "Mausam-${TAG}-debug.apk"
-          gh release create "$TAG" "Mausam-${TAG}-debug.apk" \
-            --title "Mausam ${TAG#v} (debug build)" \
-            --notes "Debug-signed APK built by CI from ${GITHUB_SHA}. Built from source, so the AI weather brief uses the offline fallback (no NVIDIA key is included)." \
-            --prerelease
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)"
+          fi
+          APK="Mausam-${TAG}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
+              --title "Mausam ${TAG#v} (debug build)" \
+              --notes "Debug-signed APK built by CI from ${GITHUB_SHA}. Built from source, so the AI weather brief uses the offline fallback (no NVIDIA key is included)." \
+              --prerelease
+          fi
