@@ -1,0 +1,18 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.fiveskies.weather'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.fiveskies.weather.glass'
+        minSdk 26
+        targetSdk 35
+        versionCode 18
+        versionName '2.7'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

@@ -1,0 +1,24 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#16172F</item>
+        <item name="android:statusBarColor">#16172F</item>
+        <item name="android:navigationBarColor">#16172F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#A9D9CD</item>
+        <item name="android:textColorPrimary">#F8F8FF</item>
+        <item name="android:textColorSecondary">#CFD9F0</item>
+    </style>
+    <style name="GlassDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:colorAccent">#A9D9CD</item>
+        <item name="android:textColorPrimary">#F8F8FF</item>
+        <item name="android:textColorSecondary">#CFD9F0</item>
+    </style>
+    <style name="AppLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#28645B</item><item name="android:windowBackground">#E4EFE9</item>
+    </style>
+    <style name="GlassLightDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#25645B</item><item name="android:textColorPrimary">#193438</item>
+    </style>
+</resources>

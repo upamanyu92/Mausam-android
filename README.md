@@ -1,0 +1,73 @@
+# Mausam
+
+Mausam is a native Android weather dashboard. It opens to the current location when Android can provide an approximate fix. Select **Manage** on the overview to add, replace, or remove saved cities. There is no fixed cap on saved cities. City and town search works offline and supports alternate names where the directory provides them. State and district names distinguish places with the same name.
+
+The app requires Android 8.0 or later and internet access for weather. Mausam uses the selected city’s coordinates or place identifier. Approximate location is optional and requested only for foreground use. The app rounds the location before querying weather providers and keeps current-location results in memory. Saved cities are available if access is declined or the device cannot supply a fix. Optional feeds accept personal provider keys.
+
+## Glass theme
+
+The dashboard, forecasts and city picker use translucent surfaces with reflective edges, a violet-to-teal backdrop and subtle elevation. Android window blur adds depth to the picker on supported devices. All dialogs have a contrast-preserving tint.
+
+Mausam updates Mausam Desk and Five Skies Glass in place and keeps its saved cities and preferences.
+
+## Animated weather scenes
+
+Each city card shows an animated scene based on recent reported conditions from 1Weather, wttr.in or connected weather feeds, with a MET Norway forecast fallback. The scenes cover clear days and nights, partly cloudy skies, overcast, fog, drizzle, rain, showers, sleet, ice, snow, and thunderstorms. Android's animation setting is respected and off-screen scenes stop requesting frames.
+
+## One-page dashboard
+
+Mausam displays one city forecast at a time. Swipe left or right across a card or use the previous and next arrows. Scroll within the selected city for its forecast details. The **Cities** button opens a list so you can jump to any saved forecast. Each card displays temperature, rain prediction, the latest reported precipitation, wind speed and direction, and applicable official alerts. Rain prediction uses 1Weather’s next hourly precipitation probability when available, followed by wttr.in’s current three-hour rain probability and MET Norway’s expected one-hour rainfall amount. The latest precipitation is the provider's reported value with its observation time in IST. An unavailable observation stays blank. Weather refreshes in the foreground, subject to provider caching.
+
+The extended forecast expands inline. It contains the MET Norway hourly and seven-day forecast, feels-like temperature, humidity, pressure, dew point, cloud and fog coverage, clear-sky UV, sunrise, and sunset. Supplemental visibility, gusts, rain chance, and UV appear when available from wttr.in.
+
+## City forecast
+
+Tap a city in the **Cities** list to open its forecast. The hourly strip scrolls on its own, and the city page indicator shows where you are in the saved list. Use **Cities** or the Android back button to return to the dashboard. The hero displays conditions, current temperature or forecast fallback, and the day's available low and high. **Radar** opens recent RainViewer frames for that city.
+
+The hourly strip covers the available model hours within 24 hours in IST. Switch between temperature, precipitation and wind. Rain chances are shown when 1Weather supplies a recent value for that forecast time. The remaining hours display the available MET Norway precipitation amount in millimetres. Sunrise and sunset are inserted when their times are available within the strip. The daily outlook shows up to ten model days on a shared temperature scale with a marker for today's current reading. Available ranges can cover only the remaining forecast hours.
+
+## Weather brief
+
+Every open city forecast shows a short weather brief. Mausam sends recent displayed conditions, temperature, forecast precipitation and wind to NVIDIA Nemotron 3.5 Lightning 30B A3B. Requests omit coordinates, city names, news headlines and personal details. The app runs at most one AI request at a time, limits refreshes per city, and reuses successful briefs for up to 30 minutes while the weather inputs match. It shows a brief composed from the readings when AI is unavailable or is still generating. Official alerts remain in their own section.
+
+The distributed personal APK includes the NVIDIA key. The source archive excludes it. To produce an AI-enabled build from source, supply your own key as a local `app/src/main/assets/nvidia_api_key.txt` file before building. Embedded keys can be read by anyone who obtains the APK, so keep keyed builds private.
+
+## Local news
+
+The Local news panel shows up to four headlines from the last seven days for the open city. It uses the India edition of Google News, matches the city name in the headline, and shows the publisher and publication time in IST. Tap a headline to open the article in the browser. News lookups send the city and region names and load only for the forecast you open.
+
+## Weather providers
+
+Each city card automatically checks 1Weather for local conditions and precipitation rate, the Plume Labs city report for Plume AQI and PM2.5, and RainViewer for the latest radar echo at the city centre. The 1Weather and Plume integrations use their public city reports and validate the requested coordinates or GeoNames ID. Page changes or unlisted places can make a report unavailable. RainViewer’s coverage mask distinguishes missing coverage from a clear radar pixel. Each result shows the provider’s report or frame time in IST. Cached reports survive reopening, with an earlier-report label for old readings.
+
+Open **Weather providers** to compare reports and view a provider inside the city card. Windy.com and Windy.app use their published coordinate-based embeds. The Weather Channel, AccuWeather, 1Weather, Weawow, Yahoo Weather, Zoom Earth, Weather Underground, Plume Labs and IQAir offer inline provider pages subject to regional coverage, WebView compatibility and provider access controls. Some locations require selecting the city on the provider page. RainViewer also has an inline loop of up to five recent radar frames. CARROT’s app and widgets are accessible through its external shortcut.
+
+**Connect** accepts an individual key for The Weather Company current conditions, AccuWeather Core Weather, MyRadar forecasts, Weather Underground-compatible PWS data, or IQAir AirVisual. Each key applies to all saved cities. Clearing it removes the associated cached readings. Personal keys are stored in app-private preferences with backups disabled. Each connected row reports the provider’s time or an access/coverage error. Weather Underground and IQAir identify the reporting station or nearest reporting city. The Plume AQI and IQAir US AQI are separate index scales.
+
+The glass card’s background responds to sky condition, wind, precipitation and available PM2.5. Current observations drive the scene when available. Forecast fallback, older reports and unknown values are identified on screen. The app honours Android’s reduced-motion setting. Radar frames and city-centre echo values use [RainViewer](https://www.rainviewer.com/api.html) for personal use.
+
+## Official alerts
+
+The dashboard reads the [NDMA SACHET public alert feed](https://sachet.ndma.gov.in/CapFeed). City matches are based on whether the saved location's coordinates fall within the published alert polygon or circle. Alerts display their issuing agency and expiry in IST. The list may be partial, and coverage depends on the available feed and geographic boundaries. Feed failures and missing matches are shown separately. The dashboard links to the [IMD cyclone outlook](https://rsmcnewdelhi.imd.gov.in/) for basin-scale updates.
+
+## Data attribution
+
+Forecast and solar times are adapted from [MET Norway](https://api.met.no/), licensed under [CC BY 4.0](https://api.met.no/license_data.html). Mausam computes temperature ranges in India Standard Time, converts wind speed to km/h, and maps weather symbols to its icons. A range marked “remaining” covers the available hours of that day.
+
+Additional weather from [wttr.in](https://wttr.in/). The city directory uses the [GeoNames India export](https://download.geonames.org/export/dump/IN.zip) with GeoNames administrative names, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The bundled directory indexes 547,298 listed populated places. Disused and historical entries and sections of larger populated areas were filtered out. The directory is a snapshot and coverage follows GeoNames. For an updated snapshot, run `tools/build_city_catalog.py` with the India archive, the GeoNames admin1 and admin2 name tables, and the asset output path.
+
+## Build
+
+Open this folder in Android Studio, install Android SDK Platform 35 if prompted, sync the project and run the app. From the command line, use JDK 17 with Gradle 8.9 and run `gradle :app:assembleDebug`. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+Before broader distribution, add a support contact to the app's User-Agent and review the [MET Weather API terms](https://docs.api.met.no/doc/TermsOfService.html).
+
+## Mausam 2.4 · Planning and appearance
+
+Use the sun button above the city card or city list for Sea Glass light mode, Deep Teal dark mode, or the device theme. It also controls low-data mode and the brief language. Low-data mode keeps saved-city forecasts and download times available on device, suppresses automatic provider, news and AI requests, and turns off radar views and animated scenery. Forecast and official-alert refreshes continue when possible. Personal watches remain enabled.
+
+The city card ranks upcoming one-hour windows for walks, commutes, and events. It uses temperature, precipitation, wind and activity preferences, and identifies missing hourly coverage. Forecast revisions compare matching timestamps in the current and previously viewed MET Norway forecasts. The trip tool compares departure and arrival at user-selected local dates and times. All planning times use IST.
+
+Personal watches support recurring daily windows, including overnight, and thresholds for hourly rain, wind or observed Plume AQI. Event watches cover a named venue within the selected forecast city with a start, end and rain or wind threshold. The local Android scheduler checks watches approximately hourly when connected, subject to system scheduling and notification permission. A matching rule sends at most one notification per day. Event forecasts appear as hourly coverage becomes available.
+
+Local news can be filtered to weather-impact headlines. Select English, Hindi or Odia for generated and fallback weather briefs. Listen uses the device's matching speech voice. Select cities in Household digest to preview and share a weather card using the Android share sheet. Very large digests share as text.
