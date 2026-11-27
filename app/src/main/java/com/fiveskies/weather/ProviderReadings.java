@@ -262,7 +262,7 @@ final class ProviderReadings {
     private static byte[] request(String url,String header,String value) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         c.setConnectTimeout(7000);c.setReadTimeout(9000);
-        c.setRequestProperty("User-Agent","Mausam/1.8 Android");
+        c.setRequestProperty("User-Agent",AppInfo.USER_AGENT);
         // Keys are sent only to the originally selected API host.
         if(header!=null || url.contains("&key=") || url.contains("apiKey=")) c.setInstanceFollowRedirects(false);
         if(header!=null)c.setRequestProperty(header,value);

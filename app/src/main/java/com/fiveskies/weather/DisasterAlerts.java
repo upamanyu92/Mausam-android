@@ -254,7 +254,7 @@ final class DisasterAlerts {
         connection.setConnectTimeout(9000);
         connection.setReadTimeout(9000);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("User-Agent", "Mausam/1.7 Android");
+        connection.setRequestProperty("User-Agent", AppInfo.USER_AGENT);
         try {
             if (connection.getResponseCode() != 200) throw new IOException("SACHET HTTP " + connection.getResponseCode());
             try (InputStream input = connection.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {

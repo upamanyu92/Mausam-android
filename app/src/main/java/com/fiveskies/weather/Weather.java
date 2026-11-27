@@ -25,7 +25,7 @@ final class Weather {
     static final String LICENSE = "https://api.met.no/license_data.html";
     static final long MIN_CACHE_MS = 3 * 60 * 60 * 1000L;
     private static final String API = "https://api.met.no/weatherapi/";
-    private static final String USER_AGENT = "Mausam/1.8 Android (com.fiveskies.weather.glass)";
+    private static final String USER_AGENT = AppInfo.USER_AGENT;
 
     static final class City {
         final String name, region, district;

@@ -60,7 +60,9 @@ Additional weather from [wttr.in](https://wttr.in/). The city directory uses the
 
 Open this folder in Android Studio, install Android SDK Platform 35 if prompted, sync the project and run the app. From the command line, use JDK 17 with Gradle 8.9 and run `gradle :app:assembleDebug`. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
-Before broader distribution, add a support contact to the app's User-Agent and review the [MET Weather API terms](https://docs.api.met.no/doc/TermsOfService.html).
+Every push to `main` and every pull request builds the debug APK in GitHub Actions (`.github/workflows/android.yml`); download it from the run's artifacts.
+
+Before broader distribution, add a support contact to the app's User-Agent in `AppInfo.java` and review the [MET Weather API terms](https://docs.api.met.no/doc/TermsOfService.html).
 
 ## Mausam 2.4 · Planning and appearance
 

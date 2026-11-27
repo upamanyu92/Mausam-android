@@ -46,7 +46,7 @@ public final class DigestShare extends ContentProvider {
     public Cursor query(Uri u,String[] projection,String s,String[] args,String order){
         File f=file(u);String[] cols=projection==null?new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE}:projection;
         MatrixCursor c=new MatrixCursor(cols);Object[] values=new Object[cols.length];for(int i=0;i<cols.length;i++){
-            if(OpenableColumns.DISPLAY_NAME.equals(cols[i]))values[i]="SkySense-AI-digest.png";
+            if(OpenableColumns.DISPLAY_NAME.equals(cols[i]))values[i]=AppInfo.NAME+"-digest.png";
             if(OpenableColumns.SIZE.equals(cols[i]))values[i]=f.length();
         }c.addRow(values);return c;
     }
