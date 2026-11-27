@@ -12,20 +12,8 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 final class GlassSurface extends Drawable {
-    enum Tone {
-        FROST(0x92567570, 0x90253e41, 0x96405c60),
-        HERO(0xd43d5d59, 0xca263e43, 0xce34555b),
-        ACTIVE(0xffc3e2d1, 0xffaed4cc, 0xffacd2d3),
-        DIALOG(0xf52b4445, 0xfc203538, 0xfa294347);
-
-        final int top, middle, bottom;
-
-        Tone(int top, int middle, int bottom) {
-            this.top = top;
-            this.middle = middle;
-            this.bottom = bottom;
-        }
-    }
+    /** Surface roles. Colours for each role live in {@link ThemePalette}. */
+    enum Tone { FROST, HERO, ACTIVE, DIALOG }
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,9 +22,9 @@ final class GlassSurface extends Drawable {
     private final float stroke;
     private final Tone tone;
 
-    private final boolean light;
+    private final ThemePalette palette;
     GlassSurface(boolean light,Tone tone, float radius, float stroke) {
-        this.light=light;
+        this.palette=ThemePalette.of(light);
         this.tone = tone;
         this.radius = radius;
         this.stroke = stroke;
@@ -49,9 +37,9 @@ final class GlassSurface extends Drawable {
         area.inset(stroke / 2, stroke / 2);
         if (bounds.isEmpty()) return;
         fill.setShader(new LinearGradient(area.left, area.top, area.right, area.bottom,
-            light && tone!=Tone.ACTIVE ? (tone==Tone.HERO ? new int[]{0x47c6d9e6,0x57cadde7,0x70adcadb}:new int[]{0xcfccdde5,0xc0c3d7e2,0xd0b5cfdf}):new int[]{tone.top, tone.middle, tone.bottom}, new float[]{0, .56f, 1}, Shader.TileMode.CLAMP));
+            palette.fill(tone), new float[]{0, .56f, 1}, Shader.TileMode.CLAMP));
         edge.setShader(new LinearGradient(area.left, area.top, area.right, area.bottom,
-            new int[]{0xA3EEF4FF, 0x26D5E3FF, 0x6093DFFF},
+            palette.edge,
             new float[]{0, .53f, 1}, Shader.TileMode.CLAMP));
     }
 

@@ -6,7 +6,7 @@ The app requires Android 8.0 or later and internet access for weather. Mausam us
 
 ## Glass theme
 
-The dashboard, forecasts and city picker use translucent surfaces with reflective edges, a violet-to-teal backdrop and subtle elevation. Android window blur adds depth to the picker on supported devices. All dialogs have a contrast-preserving tint.
+The dashboard, forecasts and city picker use translucent surfaces with reflective edges, a Deep Teal (dark) or Sea Glass (light) backdrop and subtle elevation. Android window blur adds depth to the picker on supported devices. All dialogs have a contrast-preserving tint.
 
 Mausam updates Mausam Desk and Five Skies Glass in place and keeps its saved cities and preferences.
 
@@ -71,3 +71,7 @@ The city card ranks upcoming one-hour windows for walks, commutes, and events. I
 Personal watches support recurring daily windows, including overnight, and thresholds for hourly rain, wind or observed Plume AQI. Event watches cover a named venue within the selected forecast city with a start, end and rain or wind threshold. The local Android scheduler checks watches approximately hourly when connected, subject to system scheduling and notification permission. A matching rule sends at most one notification per day. Event forecasts appear as hourly coverage becomes available.
 
 Local news can be filtered to weather-impact headlines. Select English, Hindi or Odia for generated and fallback weather briefs. Listen uses the device's matching speech voice. Select cities in Household digest to preview and share a weather card using the Android share sheet. Very large digests share as text.
+
+## Colour theme
+
+All UI colours are defined in `ThemePalette.java` (Deep Teal dark and Sea Glass light) and mirrored in `res/values/colors.xml` for the window and dialog themes. Text tokens meet WCAG AA contrast (4.5:1) against the backdrop and glass surfaces of their mode. Change colours there rather than adding literals in views. Weather illustrations (scenes, icons, radar) keep their own fixed artwork colours.

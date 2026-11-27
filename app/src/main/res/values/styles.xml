@@ -1,24 +1,49 @@
 <resources>
+    <!-- Deep Teal (dark) -->
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#16172F</item>
-        <item name="android:statusBarColor">#16172F</item>
-        <item name="android:navigationBarColor">#16172F</item>
+        <item name="android:windowBackground">@color/dark_background</item>
+        <item name="android:statusBarColor">@color/dark_background</item>
+        <item name="android:navigationBarColor">@color/dark_background</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:colorAccent">#A9D9CD</item>
-        <item name="android:textColorPrimary">#F8F8FF</item>
-        <item name="android:textColorSecondary">#CFD9F0</item>
+        <item name="android:colorPrimary">@color/dark_background</item>
+        <item name="android:colorPrimaryDark">@color/dark_background</item>
+        <item name="android:colorAccent">@color/dark_accent</item>
+        <item name="android:textColorPrimary">@color/dark_text</item>
+        <item name="android:textColorSecondary">@color/dark_text_muted</item>
+        <item name="android:textColorHint">@color/dark_text_muted</item>
     </style>
     <style name="GlassDialog" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:windowIsTranslucent">true</item>
-        <item name="android:colorAccent">#A9D9CD</item>
-        <item name="android:textColorPrimary">#F8F8FF</item>
-        <item name="android:textColorSecondary">#CFD9F0</item>
+        <item name="android:colorBackground">@color/dark_dialog</item>
+        <item name="android:colorAccent">@color/dark_accent</item>
+        <item name="android:textColorPrimary">@color/dark_text</item>
+        <item name="android:textColorSecondary">@color/dark_text_muted</item>
+        <item name="android:textColorAlertDialogListItem">@color/dark_text</item>
+        <item name="android:textColorHint">@color/dark_text_muted</item>
     </style>
+
+    <!-- Sea Glass (light) -->
     <style name="AppLight" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#28645B</item><item name="android:windowBackground">#E4EFE9</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/light_background</item>
+        <item name="android:statusBarColor">@color/light_background</item>
+        <item name="android:navigationBarColor">@color/light_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorPrimary">@color/light_background</item>
+        <item name="android:colorPrimaryDark">@color/light_background</item>
+        <item name="android:colorAccent">@color/light_accent</item>
+        <item name="android:textColorPrimary">@color/light_text</item>
+        <item name="android:textColorSecondary">@color/light_text_muted</item>
+        <item name="android:textColorHint">@color/light_text_muted</item>
     </style>
     <style name="GlassLightDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#25645B</item><item name="android:textColorPrimary">#193438</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:colorBackground">@color/light_dialog</item>
+        <item name="android:colorAccent">@color/light_accent</item>
+        <item name="android:textColorPrimary">@color/light_text</item>
+        <item name="android:textColorSecondary">@color/light_text_muted</item>
+        <item name="android:textColorAlertDialogListItem">@color/light_text</item>
+        <item name="android:textColorHint">@color/light_text_muted</item>
     </style>
 </resources>

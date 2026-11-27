@@ -48,9 +48,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private int INK = 0xFF17213D, DIVIDER = 0x36C4D7FA;
-    private int TEXT = 0xFFF8F8FF, MUTED = 0xFFCFD9F0, ACCENT = 0xFFD9D2FF;
-    private int AMBER = 0xFFFFD09A, CYAN = 0xFFB0ECFD;
+    // Assigned from ThemePalette in palette(); see ThemePalette for the values.
+    private int INK, DIVIDER, TEXT, MUTED, ACCENT, AMBER, CYAN, RIPPLE;
     private static final ZoneId IST = Weather.IST;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH);
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
@@ -123,13 +122,12 @@ public final class MainActivity extends Activity {
         int mode=prefs.getInt("appearance",0);
         light=mode==1 || mode==0 && (getResources().getConfiguration().uiMode & 48)==16;
         if(light)setTheme(R.style.AppLight);
+        loadColorTokens();
         language=prefs.getString("brief_language","en");lowData=prefs.getBoolean("low_data",false);
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(0xFF16172F);
-        getWindow().setNavigationBarColor(0xFF0E1C2C);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         prefs = getSharedPreferences("weather", MODE_PRIVATE);
-        panel = new ProviderPanel(this);
+        panel = new ProviderPanel(this, light);
         boolean migrateLegacyCities = !prefs.contains("slot_count") && !prefs.getAll().isEmpty();
         Weather.City[] legacyDefaults = Weather.cities();
         int count = Math.max(CURRENT_LOCATION + 1, prefs.getInt("slot_count", 0));
@@ -1285,7 +1283,7 @@ public final class MainActivity extends Activity {
             item.addView(name);
             item.addView(new SkyIcon(this, code, true, false), dp(31), dp(31));
             metricColumn(item, temp(low), MUTED, 32);
-            item.addView(new TemperatureRange(this, low, high, minimum, maximum, today ? temperature : Double.NaN),
+            item.addView(new TemperatureRange(this, light, low, high, minimum, maximum, today ? temperature : Double.NaN),
                 new LinearLayout.LayoutParams(0, dp(24), 1));
             metricColumn(item, temp(high), AMBER, 32);
             item.setContentDescription(dateLabel + (partial ? ", remaining hours" : "") + ", " + Weather.condition(code)
@@ -1542,7 +1540,7 @@ public final class MainActivity extends Activity {
                             item.setMinimumHeight(dp(55));
                             item.setGravity(Gravity.CENTER_VERTICAL);
                             item.setPadding(dp(8), dp(6), dp(8), dp(6));
-                            item.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30FFFFFF),
+                            item.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE),
                                 glass(FROST, 12), null));
                             item.addView(label(city.name, 15, TEXT, true));
                             add(item, label(city.location(), 12, MUTED, false), 3);
@@ -1771,7 +1769,7 @@ public final class MainActivity extends Activity {
         button.setEllipsize(TextUtils.TruncateAt.END);
         button.setPadding(dp(12), 0, dp(12), 0);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30FFFFFF),
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE),
             glass(tone, 16), rippleMask(16)));
         button.setElevation(dp(2));
         return button;
@@ -1815,18 +1813,19 @@ public final class MainActivity extends Activity {
     private TextView control(String title,Runnable click) {
         TextView v=button(title,FROST,TEXT); action(v,title.equals("☼")?"Appearance and data settings":title,click); return v;
     }
+    private void loadColorTokens() {
+        ThemePalette p=ThemePalette.of(light);
+        TEXT=p.text; MUTED=p.muted; ACCENT=p.accent; CYAN=p.cyan; AMBER=p.amber;
+        DIVIDER=p.divider; INK=p.onActive; RIPPLE=p.ripple;
+    }
     private void palette() {
-        TEXT=light?0xff162f36:0xffeff7f3; MUTED=light?0xff405c60:0xffc0d3cf;
-        ACCENT=light?0xff345d57:0xffb2dccd; CYAN=light?0xff175e68:0xffaae1df;
-        AMBER=light?0xff804714:0xffebc795; DIVIDER=light?0x40587572:0x486e9390;
-        int base=light?0xff93aec3:0xff162a30;
-        getWindow().setStatusBarColor(base); getWindow().setNavigationBarColor(base);
+        ThemePalette p=ThemePalette.of(light);
+        getWindow().setStatusBarColor(p.systemBar); getWindow().setNavigationBarColor(p.systemBar);
         getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,light
-            ? new int[]{0xff8daac1,0xffa6bece,0xff98b4c8}:new int[]{0xff172c32,0xff243938,0xff1c303d}));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,p.backdrop));
     }
     private void settings() {
-        String[] modes={"Follow device theme","Light · Weather sky","Dark · Deep teal","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
+        String[] modes={"Follow device theme","Light · Sea glass","Dark · Deep teal","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
         dialog().setTitle("Appearance & data").setItems(modes,(d,i)->{
             if(i<3){prefs.edit().putInt("appearance",i).apply();recreate();}
             else if(i==3){lowData=!lowData;prefs.edit().putBoolean("low_data",lowData).apply();panel.close();refresh(false);}
