@@ -44,7 +44,7 @@ Open **Weather providers** to compare reports and view a provider inside the cit
 
 **Connect** accepts an individual key for The Weather Company current conditions, AccuWeather Core Weather, MyRadar forecasts, Weather Underground-compatible PWS data, or IQAir AirVisual. Each key applies to all saved cities. Clearing it removes the associated cached readings. Personal keys are stored in app-private preferences with backups disabled. Each connected row reports the provider’s time or an access/coverage error. Weather Underground and IQAir identify the reporting station or nearest reporting city. The Plume AQI and IQAir US AQI are separate index scales.
 
-The glass card’s background responds to sky condition, wind, precipitation and available PM2.5. Current observations drive the scene when available. Forecast fallback, older reports and unknown values are identified on screen. The app honours Android’s reduced-motion setting. Radar frames and city-centre echo values use [RainViewer](https://www.rainviewer.com/api.html) for personal use.
+The city card’s background responds to sky condition, wind, precipitation and available PM2.5. Current observations drive the scene when available. Forecast fallback, older reports and unknown values are identified on screen. The app honours Android’s reduced-motion setting. Radar frames and city-centre echo values use [RainViewer](https://www.rainviewer.com/api.html) for personal use.
 
 ## Official alerts
 
