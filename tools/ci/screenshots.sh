@@ -18,6 +18,21 @@ publish() {
   timeout --foreground 90 gh release upload ui-preview "$@" --clobber >/dev/null 2>&1 || true
 }
 
+# Host-side logging that survives the emulator dying: a logcat stream and a heartbeat.
+"$ADB_BIN" logcat -v time > "$OUT/logcat-stream.txt" 2>&1 &
+(
+  while true; do
+    if timeout --foreground 6 "$ADB_BIN" shell echo ok </dev/null >/dev/null 2>&1; then st=up; else st=DOWN; fi
+    echo "$(date +%T) $st" >> "$OUT/heartbeat.txt"
+    sleep 3
+  done
+) &
+publish_diag() {
+  tail -n 800 "$OUT/logcat-stream.txt" > "$OUT/logcat-tail.txt" 2>/dev/null
+  publish "$OUT/logcat-tail.txt" "$OUT/heartbeat.txt" "$OUT/progress.log"
+}
+alive() { [ "$(timeout --foreground 10 "$ADB_BIN" get-state </dev/null 2>/dev/null)" = device ]; }
+
 log "devices: $(adb devices | tail -n +2 | tr '\n' ' ')"
 log "screen: $(adb shell wm size | tr -d '\r')  sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 publish "$OUT/progress.log"
@@ -52,6 +67,7 @@ shoot() {
   adb pull /sdcard/shot.png "$OUT/$1.png" >/dev/null
   local size; size=$(stat -c %s "$OUT/$1.png" 2>/dev/null || echo 0)
   log "captured $1 ($size bytes)"
+  alive || { log "EMULATOR NOT AVAILABLE"; publish_diag; exit 2; }
   if [ "$size" -eq 0 ]; then diag; else publish "$OUT/$1.png"; fi
   publish "$OUT/progress.log"
 }
@@ -91,7 +107,10 @@ run_theme() { # $1 = file prefix, $2 = appearance value
   log "seeded prefs"
   adb shell am start -n "$ACT" >/dev/null
   log "launched"
-  sleep 35
+  for _ in 1 2 3 4 5 6 7; do
+    sleep 5
+    alive || { log "EMULATOR WENT AWAY after launch"; publish_diag; exit 2; }
+  done
   diag
   shoot "$1-1-dashboard"
   tap_desc "Open forecast for Mumbai" && sleep 30
@@ -109,8 +128,6 @@ run_theme() { # $1 = file prefix, $2 = appearance value
 
 run_theme noir 2
 run_theme paper 1
-adb logcat -d -t 400 > "$OUT/logcat.txt" 2>&1 || true
-[ -s "$OUT/logcat.txt" ] || echo "(empty logcat)" > "$OUT/logcat.txt"
-publish "$OUT/logcat.txt" "$OUT/progress.log"
+publish_diag
 log "done"
 ls -l "$OUT"
