@@ -11,8 +11,9 @@ final class CitySky extends Drawable {
     private final double[] sun,moon;
     private final WeatherSceneKind weather;
     private final int seed;
-    CitySky(Weather.City city,WeatherSceneKind weather,long time){
-        this.weather=weather;seed=city.name.hashCode();
+    private final float dim;
+    CitySky(Weather.City city,WeatherSceneKind weather,long time,float dim){
+        this.weather=weather;seed=city.name.hashCode();this.dim=dim;
         sun=position(city.latitude,city.longitude,time,false);
         moon=position(city.latitude,city.longitude,time,true);
     }
@@ -34,6 +35,11 @@ final class CitySky extends Drawable {
         double az=atan2(sin(hour),cos(hour)*sin(phi)-tan(dec)*cos(phi))/r+180;
         return new double[]{az,alt/r-(lunar?.95*cos(alt):0)};
     }
+    /** Scales an opaque colour toward black. */
+    private int shade(int c){
+        if(dim>=1f)return c;
+        return (c&0xff000000)|((int)(((c>>16)&255)*dim)<<16)|((int)(((c>>8)&255)*dim)<<8)|(int)((c&255)*dim);
+    }
     private void mist(Canvas c,float x,float y,float width,float height,int color){
         c.save();c.translate(x,y);c.scale(width,height);
         paint.setShader(new RadialGradient(0,0,1,new int[]{color,color & 0xffffff},null,Shader.TileMode.CLAMP));
@@ -46,7 +52,7 @@ final class CitySky extends Drawable {
         boolean broken=weather==WeatherSceneKind.PARTLY_CLOUDY || weather==WeatherSceneKind.UNKNOWN;
         int top=night?0xff55718c:clear?0xff729cbd:broken?0xff789cb5:0xff778c9c;
         int base=night?0xff95a9bb:twilight?0xffc4ada5:0xffafc7d5;
-        paint.setShader(new LinearGradient(0,0,0,h,top,base,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);
+        paint.setShader(new LinearGradient(0,0,0,h,shade(top),shade(base),Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);
         for(double[] body:new double[][]{sun,moon}){
         if(body[1]>=0){
             float x=(float)(w*(.08+.84*body[0]/360)),y=(float)(h*(.83-.70*body[1]/90));

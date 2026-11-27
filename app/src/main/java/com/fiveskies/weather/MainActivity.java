@@ -1,9 +1,10 @@
 package com.fiveskies.weather;
 
-import static com.fiveskies.weather.GlassSurface.Tone.ACTIVE;
-import static com.fiveskies.weather.GlassSurface.Tone.DIALOG;
-import static com.fiveskies.weather.GlassSurface.Tone.FROST;
-import static com.fiveskies.weather.GlassSurface.Tone.HERO;
+import static com.fiveskies.weather.PopSurface.Tone.ACTIVE;
+import static com.fiveskies.weather.PopSurface.Tone.DIALOG;
+import static com.fiveskies.weather.PopSurface.Tone.FROST;
+import static com.fiveskies.weather.PopSurface.Tone.HERO;
+import static com.fiveskies.weather.PopSurface.Tone.PLUNK;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -658,7 +659,8 @@ public final class MainActivity extends Activity {
     private void header(LinearLayout content) {
         LinearLayout top = row();
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = label(getString(R.string.app_name), 29, TEXT, true);
+        TextView title = label(getString(R.string.app_name).toUpperCase(Locale.ROOT), 22, TEXT, true);
+        title.setLetterSpacing(.22f);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView unit = button(fahrenheit ? "°F" : "°C", FROST, TEXT);
@@ -680,7 +682,7 @@ public final class MainActivity extends Activity {
     }
 
     private void dashboard(LinearLayout content) {
-        add(content, label(LocalDate.now(IST).format(DATE), 13, ACCENT, true), 23);
+        add(content, eyebrow(LocalDate.now(IST).format(DATE), ACCENT), 26);
         LinearLayout title = row();
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.addView(label("Your cities", 30, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
@@ -699,7 +701,7 @@ public final class MainActivity extends Activity {
         }
 
         if (cities.get(CURRENT_LOCATION).city != null) {
-            add(content, label("Current location", 13, CYAN, true), 14);
+            add(content, eyebrow("Current location", CYAN), 16);
             addCityShortcut(content, CURRENT_LOCATION);
         } else {
             TextView location = button(locationStatus, FROST, CYAN);
@@ -829,11 +831,11 @@ public final class MainActivity extends Activity {
         }
         Reading air = reading(index, Link.PLUME);
         double pm = air != null && air.recent() ? air.pm : Double.NaN;
-        if(pinnedSky!=null)pinnedSky.setBackground(new CitySky(city,scene,System.currentTimeMillis()));
+        if(pinnedSky!=null)pinnedSky.setBackground(new CitySky(city,scene,System.currentTimeMillis(),ThemePalette.of(light).skyDim));
         LinearLayout card = lowData ? column() : new CityAtmosphere(this, scene, day, city.name.hashCode(), speed, bearing, pm,
             recentOne ? one.rate : expected);
-        card.setPadding(dp(15), dp(15), dp(15), dp(12));
-        raise(card, HERO, 24, 4);
+        raise(card, HERO, 24, 0);
+        card.setPadding(dp(16), dp(16), dp(16) + dp(4), dp(13) + dp(4));
         double temperature = current && Double.isFinite(supplemental.temperature) ? supplemental.temperature
             : forecast == null ? Double.NaN : forecast.optDouble("air_temperature");
         String readingTime = current ? supplemental.observedAt.format(CLOCK) + " IST · wttr.in"
@@ -1095,7 +1097,8 @@ public final class MainActivity extends Activity {
         TextView back = button("‹  Cities", FROST, TEXT);
         action(back, "Back to all cities", this::onBackPressed);
         bar.addView(back);
-        TextView title = label(getString(R.string.app_name), 20, TEXT, true);
+        TextView title = label(getString(R.string.app_name).toUpperCase(Locale.ROOT), 15, TEXT, true);
+        title.setLetterSpacing(.22f);
         title.setGravity(Gravity.CENTER);
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView units = button(fahrenheit ? "°F" : "°C", FROST, TEXT);
@@ -1133,12 +1136,13 @@ public final class MainActivity extends Activity {
         LinearLayout hero = row();
         hero.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout copy = column();
-        add(copy, label(focusedCity == CURRENT_LOCATION ? "CURRENT LOCATION" : city.location().toUpperCase(Locale.ENGLISH), 11, CYAN, true), 0);
+        add(copy, eyebrow(focusedCity == CURRENT_LOCATION ? "Current location" : city.location(), CYAN), 0);
         TextView name = label(city.name, 30, TEXT, true);
         if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
         add(copy, name, 5);
         TextView degrees = label(temp(temperature), 64, TEXT, false);
-        degrees.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        degrees.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        degrees.setLetterSpacing(-.03f);
         add(copy, degrees, 3);
         add(copy, label(condition, 14, TEXT, true), 3);
         if (weather != null) add(copy, label(highLow(weather), 13, ACCENT, true), 5);
@@ -1164,7 +1168,7 @@ public final class MainActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme())
             .setTitle(city.name + " radar").setView(container).setPositiveButton("Done", null).create();
         dialog.setOnDismissListener(ignored -> radar.release());
-        showGlassDialog(dialog);
+        showPopDialog(dialog);
     }
 
     private static final String[] TIMELINE_MODES = {"Temp", "Rain", "Wind"};
@@ -1312,7 +1316,7 @@ public final class MainActivity extends Activity {
         raise(section, FROST, 18, 2);
 
         for (WeatherProviders.Group group : WeatherProviders.Group.values()) {
-            TextView heading = label(group.title, 14, ACCENT, true);
+            TextView heading = eyebrow(group.title, ACCENT);
             if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
             add(section, heading, 13);
             for (WeatherProviders.Link provider : WeatherProviders.Link.values()) {
@@ -1400,7 +1404,7 @@ public final class MainActivity extends Activity {
     }
 
     private void cityWarnings(LinearLayout card, Weather.City city) {
-        add(card, label("Official alerts", 13, ACCENT, true), 12);
+        add(card, eyebrow("Official alerts", ACCENT), 12);
         int matches = 0;
         if (alertFeed != null) {
             Instant now = Instant.now();
@@ -1488,7 +1492,7 @@ public final class MainActivity extends Activity {
             add(content, buttons, 5);
             divider(content);
         }
-        showGlassDialog(dialog);
+        showPopDialog(dialog);
     }
 
     private void searchCities(int slot) {
@@ -1499,7 +1503,7 @@ public final class MainActivity extends Activity {
         query.setSingleLine(true);
         query.setTextColor(TEXT);
         query.setHintTextColor(MUTED);
-        query.setBackground(glass(FROST, 16));
+        query.setBackground(surface(FROST, 16));
         query.setPadding(dp(13), dp(12), dp(13), dp(12));
         query.setInputType(android.text.InputType.TYPE_CLASS_TEXT
             | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
@@ -1541,7 +1545,7 @@ public final class MainActivity extends Activity {
                             item.setGravity(Gravity.CENTER_VERTICAL);
                             item.setPadding(dp(8), dp(6), dp(8), dp(6));
                             item.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE),
-                                glass(FROST, 12), null));
+                                surface(FROST, 12), null));
                             item.addView(label(city.name, 15, TEXT, true));
                             add(item, label(city.location(), 12, MUTED, false), 3);
                             action(item, city.name + ", " + city.location(), () -> {
@@ -1579,20 +1583,17 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable text) {}
         });
         dialog.setOnDismissListener(d -> ui.removeCallbacks(search));
-        showGlassDialog(dialog);
+        showPopDialog(dialog);
         dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
             | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         search.run();
     }
 
-    private void showGlassDialog(AlertDialog dialog) {
+    private void showPopDialog(AlertDialog dialog) {
         dialog.show();
         android.view.Window window = dialog.getWindow();
-        window.setBackgroundDrawable(glass(DIALOG, 26));
-        window.setDimAmount(.54f);
-        if (Build.VERSION.SDK_INT >= 31) {
-            window.setBackgroundBlurRadius(dp(38));
-        }
+        window.setBackgroundDrawable(surface(DIALOG, 26));
+        window.setDimAmount(.72f);
     }
 
     private void openLink(String url) {
@@ -1761,17 +1762,26 @@ public final class MainActivity extends Activity {
         return view;
     }
 
-    private TextView button(String text, GlassSurface.Tone tone, int foreground) {
+    /** Small uppercase, letter-spaced section label. */
+    private TextView eyebrow(String text, int color) {
+        TextView view = label(text.toUpperCase(Locale.ROOT), 11, color, true);
+        view.setLetterSpacing(.14f);
+        return view;
+    }
+
+    private TextView button(String text, PopSurface.Tone tone, int foreground) {
         TextView button = label(text, 13, foreground, true);
+        button.setAllCaps(true);
+        button.setLetterSpacing(.06f);
         button.setSingleLine();
-        button.setMinHeight(dp(48));
-        button.setMinWidth(dp(48));
+        PopSurface face = surface(tone == FROST ? PLUNK : tone, 16);
+        int lift = Math.round(face.depth());
+        button.setMinHeight(dp(48) + lift);
+        button.setMinWidth(dp(48) + lift);
         button.setEllipsize(TextUtils.TruncateAt.END);
-        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setPadding(dp(14), 0, dp(14) + lift, lift);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE),
-            glass(tone, 16), rippleMask(16)));
-        button.setElevation(dp(2));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), face, rippleMask(16)));
         return button;
     }
 
@@ -1788,12 +1798,12 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private GlassSurface glass(GlassSurface.Tone tone, int radius) {
-        return new GlassSurface(light,tone, dp(radius), getResources().getDisplayMetrics().density);
+    private PopSurface surface(PopSurface.Tone tone, int radius) {
+        return new PopSurface(light, tone, dp(radius), getResources().getDisplayMetrics().density);
     }
 
-    private void raise(View view, GlassSurface.Tone tone, int radius, int elevation) {
-        view.setBackground(glass(tone, radius));
+    private void raise(View view, PopSurface.Tone tone, int radius, int elevation) {
+        view.setBackground(surface(tone, radius));
         view.setElevation(dp(elevation));
     }
 
@@ -1807,7 +1817,7 @@ public final class MainActivity extends Activity {
     private boolean light, lowData, speechReady;
     private android.speech.tts.TextToSpeech speech;
     private String language;
-    private int dialogTheme() { return light ? R.style.GlassLightDialog : R.style.GlassDialog; }
+    private int dialogTheme() { return light ? R.style.PopLightDialog : R.style.PopDialog; }
     private AlertDialog.Builder dialog() { return new AlertDialog.Builder(this,dialogTheme()); }
     private void message(String s) { android.widget.Toast.makeText(this,s,android.widget.Toast.LENGTH_LONG).show(); }
     private TextView control(String title,Runnable click) {
@@ -1822,10 +1832,10 @@ public final class MainActivity extends Activity {
         ThemePalette p=ThemePalette.of(light);
         getWindow().setStatusBarColor(p.systemBar); getWindow().setNavigationBarColor(p.systemBar);
         getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,p.backdrop));
+        root.setBackgroundColor(p.backdrop);
     }
     private void settings() {
-        String[] modes={"Follow device theme","Light · Sea glass","Dark · Deep teal","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
+        String[] modes={"Follow device theme","Light · Paper","Dark · Noir","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
         dialog().setTitle("Appearance & data").setItems(modes,(d,i)->{
             if(i<3){prefs.edit().putInt("appearance",i).apply();recreate();}
             else if(i==3){lowData=!lowData;prefs.edit().putBoolean("low_data",lowData).apply();panel.close();refresh(false);}

@@ -56,3 +56,52 @@ jobs:
               --notes "Debug-signed APK built by CI from ${GITHUB_SHA}. Built from source, so the AI weather brief uses the offline fallback (no NVIDIA key is included)." \
               --prerelease
           fi
+
+  # Runs the debug APK on a real Android emulator and captures screenshots of both themes.
+  # Runs for release/* branches and manual dispatches. Screenshots land on the "ui-preview" release.
+  ui-screenshots:
+    needs: assemble-debug
+    if: startsWith(github.ref, 'refs/heads/release/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mausam-debug-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run app on emulator and capture screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/ci/screenshots.sh apk/app-debug.apk shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots
+          path: shots
+
+      - name: Publish screenshots to the ui-preview release
+        if: always()
+        run: |
+          gh release view ui-preview >/dev/null 2>&1 || gh release create ui-preview --target "$GITHUB_SHA" --prerelease \
+            --title "UI preview (CI screenshots)" \
+            --notes "Screenshots captured from the debug build running on an Android emulator."
+          gh release upload ui-preview shots/* --clobber

@@ -45,7 +45,13 @@ final class TemperatureRange extends View {
             canvas.drawRoundRect(left, y - 4 * density, right, y + 4 * density, 4 * density, 4 * density, track);
             track.setShader(null);
             track.setColor(palette.rangeMarker);
-            if (Double.isFinite(now)) canvas.drawCircle(position(now, start, end), y, 3 * density, track);
+            if (Double.isFinite(now)) {
+                float cx = position(now, start, end);
+                track.setColor(palette.rangeMarker == 0xFFFFFFFF ? 0xFF0A0A0B : 0xFFFFFFFF);
+                canvas.drawCircle(cx, y, 5 * density, track);
+                track.setColor(palette.rangeMarker);
+                canvas.drawCircle(cx, y, 3.5f * density, track);
+            }
         }
         track.setShader(gradient);
     }

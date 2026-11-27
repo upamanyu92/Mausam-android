@@ -4,9 +4,9 @@ Mausam is a native Android weather dashboard. It opens to the current location w
 
 The app requires Android 8.0 or later and internet access for weather. Mausam uses the selected city’s coordinates or place identifier. Approximate location is optional and requested only for foreground use. The app rounds the location before querying weather providers and keeps current-location results in memory. Saved cities are available if access is declined or the device cannot supply a fix. Optional feeds accept personal provider keys.
 
-## Glass theme
+## Pop theme
 
-The dashboard, forecasts and city picker use translucent surfaces with reflective edges, a Deep Teal (dark) or Sea Glass (light) backdrop and subtle elevation. Android window blur adds depth to the picker on supported devices. All dialogs have a contrast-preserving tint.
+Mausam uses a bold, flat "pop" look. Surfaces are solid with hairline borders and small corners. Buttons have a hard extruded edge and sink flat when pressed, headings are uppercase and letter-spaced, and a single volt-lime accent marks primary actions. **Noir** is near-black with graphite cards. **Paper** is warm off-white with white cards, black ink and black buttons. Dialogs are flat with a heavier dim behind them. The sky strip on a city page deepens in Noir.
 
 Mausam updates Mausam Desk and Five Skies Glass in place and keeps its saved cities and preferences.
 
@@ -66,7 +66,7 @@ Before broader distribution, add a support contact to the app's User-Agent in `A
 
 ## Mausam 2.4 · Planning and appearance
 
-Use the sun button above the city card or city list for Sea Glass light mode, Deep Teal dark mode, or the device theme. It also controls low-data mode and the brief language. Low-data mode keeps saved-city forecasts and download times available on device, suppresses automatic provider, news and AI requests, and turns off radar views and animated scenery. Forecast and official-alert refreshes continue when possible. Personal watches remain enabled.
+Use the sun button above the city card or city list for Paper (light), Noir (dark) or the device theme. It also controls low-data mode and the brief language. Low-data mode keeps saved-city forecasts and download times available on device, suppresses automatic provider, news and AI requests, and turns off radar views and animated scenery. Forecast and official-alert refreshes continue when possible. Personal watches remain enabled.
 
 The city card ranks upcoming one-hour windows for walks, commutes, and events. It uses temperature, precipitation, wind and activity preferences, and identifies missing hourly coverage. Forecast revisions compare matching timestamps in the current and previously viewed MET Norway forecasts. The trip tool compares departure and arrival at user-selected local dates and times. All planning times use IST.
 
@@ -76,4 +76,8 @@ Local news can be filtered to weather-impact headlines. Select English, Hindi or
 
 ## Colour theme
 
-All UI colours are defined in `ThemePalette.java` (Deep Teal dark and Sea Glass light) and mirrored in `res/values/colors.xml` for the window and dialog themes. Text tokens meet WCAG AA contrast (4.5:1) against the backdrop and glass surfaces of their mode. Change colours there rather than adding literals in views. Weather illustrations (scenes, icons, radar) keep their own fixed artwork colours.
+All UI colours are defined in `ThemePalette.java` (Noir dark and Paper light) and mirrored in `res/values/colors.xml` for the window and dialog themes. Surfaces are drawn by `PopSurface.java`. Text tokens meet WCAG AA contrast (4.5:1) against the canvas, cards, buttons and dialogs of their mode, and button borders meet 3:1 against the canvas. Change colours there rather than adding literals in views. Weather illustrations (scenes, icons, radar) keep their own fixed artwork colours.
+
+## Screenshots
+
+Pushing a `release/*` branch also installs the debug APK on an Android emulator in CI and captures the dashboard, forecast and dialogs in both themes. They are attached to the `ui-preview` release.

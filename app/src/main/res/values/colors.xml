@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Mirrors ThemePalette.java. Keep both in sync when changing a colour. -->
 <resources>
-    <!-- Deep Teal (dark) -->
-    <color name="dark_background">#11272C</color>
-    <color name="dark_text">#EFF7F3</color>
-    <color name="dark_text_muted">#BCD0CB</color>
-    <color name="dark_accent">#A6DACA</color>
-    <color name="dark_dialog">#203538</color>
+    <!-- Noir (dark) -->
+    <color name="dark_background">#0A0A0B</color>
+    <color name="dark_text">#F4F4F0</color>
+    <color name="dark_text_muted">#A2A2A8</color>
+    <color name="dark_accent">#D7FF3F</color>
+    <color name="dark_dialog">#141416</color>
 
-    <!-- Sea Glass (light) -->
-    <color name="light_background">#DCEBE6</color>
-    <color name="light_text">#12302F</color>
-    <color name="light_text_muted">#3D5958</color>
-    <color name="light_accent">#22605A</color>
-    <color name="light_dialog">#F0F7F4</color>
+    <!-- Paper (light) -->
+    <color name="light_background">#F3F0E8</color>
+    <color name="light_text">#111111</color>
+    <color name="light_text_muted">#5A5852</color>
+    <color name="light_accent">#3F5200</color>
+    <color name="light_dialog">#FFFFFF</color>
 
     <!-- Launcher icon -->
-    <color name="icon_background">#17383A</color>
+    <color name="icon_background">#0A0A0B</color>
+    <color name="icon_accent">#D7FF3F</color>
 </resources>
