@@ -46,7 +46,7 @@ final class LocalNews {
         connection.setConnectTimeout(8000);
         connection.setReadTimeout(8000);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("User-Agent", "Mausam/2.2 Android");
+        connection.setRequestProperty("User-Agent", AppInfo.USER_AGENT);
         try {
             if (connection.getResponseCode() != 200) throw new IOException("News feed unavailable");
             try (InputStream stream = connection.getInputStream(); ByteArrayOutputStream data = new ByteArrayOutputStream()) {
