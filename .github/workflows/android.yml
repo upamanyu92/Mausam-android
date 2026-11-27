@@ -81,7 +81,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Prepare ui-preview release
+        run: |
+          mkdir -p shots
+          gh release view ui-preview >/dev/null 2>&1 || gh release create ui-preview --target "$GITHUB_SHA" --prerelease \
+            --title "UI preview (CI screenshots)" \
+            --notes "Screenshots captured from the debug build running on an Android emulator."
+
       - name: Run app on emulator and capture screenshots
+        id: emu
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -101,7 +110,5 @@ jobs:
       - name: Publish screenshots to the ui-preview release
         if: always()
         run: |
-          gh release view ui-preview >/dev/null 2>&1 || gh release create ui-preview --target "$GITHUB_SHA" --prerelease \
-            --title "UI preview (CI screenshots)" \
-            --notes "Screenshots captured from the debug build running on an Android emulator."
+          echo "emulator step: ${{ steps.emu.outcome }}" > shots/ci-status.txt
           gh release upload ui-preview shots/* --clobber
