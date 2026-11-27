@@ -11,17 +11,17 @@ mkdir -p "$OUT"
 log() { echo "[$(date +%T)] $*" | tee -a "$OUT/progress.log"; }
 # Every adb call gets a timeout so one stuck call cannot hang the whole job.
 ADB_BIN="$(command -v adb)"
-adb() { timeout 90 "$ADB_BIN" "$@"; }
+adb() { timeout --foreground 90 "$ADB_BIN" "$@" </dev/null; }
 # Upload files to the ui-preview release as soon as they exist (survives later hangs).
 publish() {
   [ -n "${GH_TOKEN:-}" ] || return 0
-  timeout 90 gh release upload ui-preview "$@" --clobber >/dev/null 2>&1 || true
+  timeout --foreground 90 gh release upload ui-preview "$@" --clobber >/dev/null 2>&1 || true
 }
 
 log "devices: $(adb devices | tail -n +2 | tr '\n' ' ')"
 log "screen: $(adb shell wm size | tr -d '\r')  sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 publish "$OUT/progress.log"
-timeout 300 "$ADB_BIN" install -r "$APK" || { log "install failed"; publish "$OUT/progress.log"; exit 1; }
+timeout --foreground 300 "$ADB_BIN" install -r "$APK" || { log "install failed"; publish "$OUT/progress.log"; exit 1; }
 log "installed"
 
 seed() { # $1 = appearance preference: 1 = light (Paper), 2 = dark (Noir)
@@ -42,18 +42,28 @@ XML
   adb shell run-as "$PKG" cp /data/local/tmp/weather.xml shared_prefs/weather.xml
 }
 
+diag() {
+  log "focus: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+  log "pid: $(adb shell pidof "$PKG" | tr -d '\r')"
+}
+
 shoot() {
-  adb exec-out screencap -p > "$OUT/$1.png"
-  log "captured $1 ($(stat -c %s "$OUT/$1.png") bytes)"
-  publish "$OUT/$1.png" "$OUT/progress.log"
+  adb shell screencap -p /sdcard/shot.png
+  adb pull /sdcard/shot.png "$OUT/$1.png" >/dev/null
+  local size; size=$(stat -c %s "$OUT/$1.png" 2>/dev/null || echo 0)
+  log "captured $1 ($size bytes)"
+  if [ "$size" -eq 0 ]; then diag; else publish "$OUT/$1.png"; fi
+  publish "$OUT/progress.log"
 }
 
 # Taps the first UI node whose content-description contains $1.
 tap_desc() {
   local xy
   for _ in 1 2 3 4 5 6; do
-    timeout 40 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    rm -f /tmp/ui.xml
+    dump=$(timeout --foreground 40 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml </dev/null 2>&1 | tr -d '\r' | head -3)
     adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    [ -s /tmp/ui.xml ] || log "uiautomator: $dump"
     xy=$(python3 - "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 try:
@@ -82,6 +92,7 @@ run_theme() { # $1 = file prefix, $2 = appearance value
   adb shell am start -n "$ACT" >/dev/null
   log "launched"
   sleep 35
+  diag
   shoot "$1-1-dashboard"
   tap_desc "Open forecast for Mumbai" && sleep 30
   shoot "$1-2-forecast"
@@ -98,7 +109,8 @@ run_theme() { # $1 = file prefix, $2 = appearance value
 
 run_theme noir 2
 run_theme paper 1
-adb logcat -d -s AndroidRuntime:E Mausam:W '*:F' > "$OUT/logcat.txt" 2>&1 || true
+adb logcat -d -t 400 > "$OUT/logcat.txt" 2>&1 || true
+[ -s "$OUT/logcat.txt" ] || echo "(empty logcat)" > "$OUT/logcat.txt"
 publish "$OUT/logcat.txt" "$OUT/progress.log"
 log "done"
 ls -l "$OUT"
