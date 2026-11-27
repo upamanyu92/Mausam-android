@@ -126,6 +126,17 @@ run_theme() { # $1 = file prefix, $2 = appearance value
   shoot "$1-7-manage-cities"
 }
 
+# Baseline: a stock app must survive and be capturable before we blame Mausam.
+log "baseline: opening system Settings"
+adb shell am start -a android.settings.SETTINGS >/dev/null
+sleep 10
+if alive; then
+  shoot baseline-settings
+  log "baseline ok"
+else
+  log "BASELINE FAILED: emulator died on a stock app"; publish_diag; exit 2
+fi
+
 run_theme noir 2
 run_theme paper 1
 publish_diag
