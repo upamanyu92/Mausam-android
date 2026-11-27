@@ -34,7 +34,7 @@ final class PopSurface extends Drawable {
         this.corner = Math.max(3 * density, Math.min(8 * density, radius * .35f));
         switch (tone) {
             case HERO:
-                faceColor = p.hero; borderColor = p.heroBorder; edgeColor = p.heroEdge; depth = 4 * density; break;
+                faceColor = p.hero; borderColor = p.heroBorder; edgeColor = p.heroEdge; depth = 3 * density; break;
             case ACTIVE:
                 faceColor = p.active; borderColor = p.activeBorder; edgeColor = p.activeEdge; depth = 3 * density; break;
             case PLUNK:

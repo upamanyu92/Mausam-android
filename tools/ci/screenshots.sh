@@ -112,13 +112,12 @@ run_theme() { # $1 = file prefix, $2 = appearance value
     alive || { log "EMULATOR WENT AWAY after launch"; publish_diag; exit 2; }
   done
   diag
-  shoot "$1-1-dashboard"
-  tap_desc "Open forecast for Mumbai" && sleep 30
-  shoot "$1-2-forecast"
-  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-3-forecast-hourly"
-  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-4-forecast-daily"
-  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-5-forecast-more"
+  shoot "$1-1-forecast"
+  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-2-forecast-news-hourly"
+  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-3-forecast-outlook"
+  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-4-forecast-providers"
   adb shell input keyevent KEYCODE_BACK; sleep 3
+  shoot "$1-5-dashboard"
   tap_desc "Appearance and data settings" && sleep 2
   shoot "$1-6-settings-dialog"
   adb shell input keyevent KEYCODE_BACK; sleep 2

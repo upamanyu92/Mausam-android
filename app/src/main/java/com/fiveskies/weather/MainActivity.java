@@ -835,7 +835,7 @@ public final class MainActivity extends Activity {
         LinearLayout card = lowData ? column() : new CityAtmosphere(this, scene, day, city.name.hashCode(), speed, bearing, pm,
             recentOne ? one.rate : expected);
         raise(card, HERO, 24, 0);
-        card.setPadding(dp(16), dp(16), dp(16) + dp(4), dp(13) + dp(4));
+        card.setPadding(dp(16), dp(16), dp(16) + dp(3), dp(13) + dp(3));
         double temperature = current && Double.isFinite(supplemental.temperature) ? supplemental.temperature
             : forecast == null ? Double.NaN : forecast.optDouble("air_temperature");
         String readingTime = current ? supplemental.observedAt.format(CLOCK) + " IST · wttr.in"
@@ -1165,7 +1165,7 @@ public final class MainActivity extends Activity {
         LinearLayout container = column();
         container.setPadding(dp(16), dp(12), dp(16), dp(12));
         container.addView(radar, -1, dp(265));
-        AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme())
+        AlertDialog dialog = dialog()
             .setTitle(city.name + " radar").setView(container).setPositiveButton("Done", null).create();
         dialog.setOnDismissListener(ignored -> radar.release());
         showPopDialog(dialog);
@@ -1374,7 +1374,7 @@ public final class MainActivity extends Activity {
         field.setHint("Provider API key");
         field.setText(prefs.getString("provider_"+link.name(),""));
         field.setSelectAllOnFocus(true);
-        new AlertDialog.Builder(this,dialogTheme()).setTitle(link.name)
+        dialog().setTitle(link.name)
             .setMessage("Use your own provider key for readings across your saved cities. Clear the field to disconnect.")
             .setView(field).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
                 prefs.edit().putString("provider_"+link.name(),field.getText().toString().trim()).apply();
@@ -1453,7 +1453,7 @@ public final class MainActivity extends Activity {
         content.setPadding(dp(20), dp(8), dp(20), dp(12));
         ScrollView container = new ScrollView(this);
         container.addView(content);
-        AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme()).setTitle("Manage cities")
+        AlertDialog dialog = dialog().setTitle("Manage cities")
             .setView(container).setNegativeButton("Done", null).create();
         int freeSlot = cities.size();
         for (int i = 0; i < cities.size(); i++) {
@@ -1522,7 +1522,7 @@ public final class MainActivity extends Activity {
             openLink("https://www.geonames.org/about.html"));
         add(content, attribution, 4);
 
-        AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme()).setTitle("Find an Indian city")
+        AlertDialog dialog = dialog().setTitle("Find an Indian city")
             .setView(content).setNegativeButton("Back", (d, w) -> manageCities()).create();
         Runnable search = () -> {
             String term = query.getText().toString().trim();
@@ -1594,6 +1594,12 @@ public final class MainActivity extends Activity {
         android.view.Window window = dialog.getWindow();
         window.setBackgroundDrawable(surface(DIALOG, 26));
         window.setDimAmount(.72f);
+        TextView title = dialog.findViewById(getResources().getIdentifier("alertTitle", "id", "android"));
+        if (title != null) {
+            title.setAllCaps(true);
+            title.setLetterSpacing(.08f);
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        }
     }
 
     private void openLink(String url) {
@@ -1818,7 +1824,16 @@ public final class MainActivity extends Activity {
     private android.speech.tts.TextToSpeech speech;
     private String language;
     private int dialogTheme() { return light ? R.style.PopLightDialog : R.style.PopDialog; }
-    private AlertDialog.Builder dialog() { return new AlertDialog.Builder(this,dialogTheme()); }
+    /** Builder whose show() always applies the flat pop surface and heading style. */
+    private final class PopBuilder extends AlertDialog.Builder {
+        PopBuilder() { super(MainActivity.this, dialogTheme()); }
+        @Override public AlertDialog show() {
+            AlertDialog created = create();
+            showPopDialog(created);
+            return created;
+        }
+    }
+    private AlertDialog.Builder dialog() { return new PopBuilder(); }
     private void message(String s) { android.widget.Toast.makeText(this,s,android.widget.Toast.LENGTH_LONG).show(); }
     private TextView control(String title,Runnable click) {
         TextView v=button(title,FROST,TEXT); action(v,title.equals("☼")?"Appearance and data settings":title,click); return v;
@@ -1917,7 +1932,7 @@ public final class MainActivity extends Activity {
             new android.app.TimePickerDialog(this,dialogTheme(),(tv,h,min)->selected.accept(
                 LocalDate.of(y,m+1,d).atTime(h,min).atZone(IST).toInstant().toEpochMilli()),z.getHour(),z.getMinute(),true).show(),
             z.getYear(),z.getMonthValue()-1,z.getDayOfMonth());
-        dates.show();
+        showPopDialog(dates);
     }
     private TextView moment(LinearLayout b,String title,long[] times,int i) {
         TextView v=button(title+" · "+ForecastPlanner.at(times[i]),FROST,TEXT);
@@ -1960,7 +1975,7 @@ public final class MainActivity extends Activity {
             add(b,control("Remove watch",()->{WeatherWatches.rules(this).edit().remove(id).apply();WeatherWatches.schedule(this);message("Watch removed.");list.dismiss();watches(index,event);}),5);
         }catch(Exception ignored){}
         add(b,label("Personal notifications are checked periodically while connected. Official alerts appear separately on your city card.",12,MUTED,false),12);
-        list.show();
+        showPopDialog(list);
     }
     private String eventForecast(Weather w,JSONObject r) {
         double wind=Double.NaN,rain=Double.NaN;int known=0;
@@ -1995,7 +2010,7 @@ public final class MainActivity extends Activity {
         }
         AlertDialog editor=dialog().setTitle(event?"New event · "+city.name:"New alert · "+city.name).setView(wrapped(b))
             .setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();
-        editor.show();editor.getButton(-1).setOnClickListener(v->{
+        showPopDialog(editor);editor.getButton(-1).setOnClickListener(v->{
             try{
                 double threshold=Double.parseDouble(limit.getText().toString());
                 if(!Double.isFinite(threshold)||threshold<=0)throw new Exception();
