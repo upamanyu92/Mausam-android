@@ -77,7 +77,7 @@ shoot() {
   publish "$OUT/progress.log"
 }
 
-# Taps the first UI node whose content-description contains $1.
+# Taps the first UI node whose content-description or text contains $1.
 tap_desc() {
   local xy
   for _ in 1 2 3 4 5 6; do
@@ -92,7 +92,7 @@ try:
 except Exception:
     sys.exit(0)
 for node in tree.iter('node'):
-    if sys.argv[1] in (node.get('content-desc') or ''):
+    if sys.argv[1] in (node.get('content-desc') or '') or sys.argv[1] in (node.get('text') or ''):
         x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds')))
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
@@ -181,6 +181,36 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 shoot "ui-4-dashboard-night"
 tap_desc "Manage cities" && sleep 2
 shoot "ui-5-manage-cities-night"
+
+# Screen recording of the app in use: scrolling, swiping between cities, switching skies.
+record_demo() {
+  log "== demo recording =="
+  adb shell am force-stop "$PKG"
+  setpref appearance int 0
+  setpref sky_preview string ""
+  launch 16
+  adb shell rm -f /sdcard/demo.mp4
+  "$ADB_BIN" shell screenrecord --size 540x1200 --bit-rate 1800000 --time-limit 62 /sdcard/demo.mp4 </dev/null >/dev/null 2>&1 &
+  local rec=$!
+  sleep 3
+  for _ in 1 2 3; do adb shell input swipe 540 1800 540 700 800; sleep 1.5; done
+  for _ in 1 2 3; do adb shell input swipe 540 700 540 1800 800; sleep 1; done
+  adb shell input swipe 950 1300 120 1300 350; sleep 5          # next city
+  tap_desc "Appearance and data settings" && sleep 2
+  tap_desc "Night sky" && sleep 5
+  adb shell input swipe 540 1800 540 800 800; sleep 3
+  adb shell input swipe 540 800 540 1800 800; sleep 2
+  tap_desc "Appearance and data settings" && sleep 2
+  tap_desc "Day sky" && sleep 5
+  adb shell input swipe 120 1300 950 1300 350; sleep 4          # previous city
+  wait "$rec" 2>/dev/null
+  sleep 2
+  adb pull /sdcard/demo.mp4 "$OUT/demo-run.mp4" >/dev/null 2>&1
+  log "recorded demo: $(stat -c %s "$OUT/demo-run.mp4" 2>/dev/null || echo missing) bytes"
+  [ -s "$OUT/demo-run.mp4" ] && publish "$OUT/demo-run.mp4"
+  publish "$OUT/progress.log"
+}
+record_demo
 
 publish_diag
 log "done"
