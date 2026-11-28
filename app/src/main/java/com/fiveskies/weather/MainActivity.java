@@ -97,7 +97,7 @@ public final class MainActivity extends Activity {
         boolean newsError;
         List<LocalNews.Bulletin> bulletins;
         long extraAttempt;
-        boolean error, expanded, providersExpanded;
+        boolean error, providersExpanded;
         String changeVersion, changeResult;
         boolean impacts;
         int timelineMode;
@@ -479,7 +479,6 @@ public final class MainActivity extends Activity {
         slot.city = city;
         cities.get(index).forecast = null;
         cities.get(index).error = false;
-        cities.get(index).expanded = false;
         cities.get(index).providersExpanded = false;
         editor.remove("met_forecast_" + index).remove("met_saved_" + index)
             .remove("met_refresh_" + index).apply();
@@ -898,22 +897,14 @@ public final class MainActivity extends Activity {
         Reading radar = reading(index, Link.RAINVIEWER);
         dashboardPair(card, "Air quality", air == null ? "—" : air.title, "Plume Labs · " + reportStatus(index,Link.PLUME),
             "City radar", radar == null ? "—" : radar.title, "RainViewer · " + reportStatus(index,Link.RAINVIEWER));
+        // Extended forecast is part of Local conditions and always visible.
+        if (weather != null) {
+            metrics(card, weather);
+            additionalMetrics(card, index);
+        }
         cityWarnings(card, city);
         if(!lowData)providerSection(card, city, index);
         else add(card,label("Low-data mode · provider downloads and weather animation paused",12,MUTED,false),8);
-
-        if (weather != null) {
-            TextView expand = button(cities.get(index).expanded ? "Hide extended forecast" : "Extended forecast", FROST, TEXT);
-            action(expand, expand.getText().toString() + " for " + city.name, () -> {
-                cities.get(index).expanded = !cities.get(index).expanded;
-                render(true);
-            });
-            add(card, expand, 8);
-            if (cities.get(index).expanded) {
-                metrics(card, weather);
-                additionalMetrics(card, index);
-            }
-        }
         return card;
     }
 

@@ -20,7 +20,7 @@ Each city card shows an animated scene based on recent reported conditions from 
 
 Mausam displays one city forecast at a time. Swipe left or right across a card or use the previous and next arrows. Scroll within the selected city for its forecast details. The **Cities** button opens a list so you can jump to any saved forecast. Each card displays temperature, rain prediction, the latest reported precipitation, wind speed and direction, and applicable official alerts. Rain prediction uses 1Weather’s next hourly precipitation probability when available, followed by wttr.in’s current three-hour rain probability and MET Norway’s expected one-hour rainfall amount. The latest precipitation is the provider's reported value with its observation time in IST. An unavailable observation stays blank. Weather refreshes in the foreground, subject to provider caching.
 
-The extended forecast expands inline. It contains the MET Norway hourly and seven-day forecast, feels-like temperature, humidity, pressure, dew point, cloud and fog coverage, clear-sky UV, sunrise, and sunset. Supplemental visibility, gusts, rain chance, and UV appear when available from wttr.in.
+The extended forecast sits inside the Local conditions section, always visible. It contains the MET Norway hourly and seven-day forecast, feels-like temperature, humidity, pressure, dew point, cloud and fog coverage, clear-sky UV, sunrise, and sunset. Supplemental visibility, gusts, rain chance, and UV appear when available from wttr.in.
 
 ## City forecast
 
