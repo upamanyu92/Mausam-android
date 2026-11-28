@@ -15,7 +15,6 @@ final class CityAtmosphere extends LinearLayout {
     private final float[] xs=new float[38], ys=new float[38], sizes=new float[38];
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect visible=new Rect();
-    private final Shader light=new RadialGradient(0,0,1,new int[]{0xFFFFCE87,0x52FFD899,0x00FFD899},null,Shader.TileMode.CLAMP);
     private final Shader cloud=new RadialGradient(0,0,1,new int[]{0xFFDBE7FF,0x68B9CBE4,0x00B9CBE4},null,Shader.TileMode.CLAMP);
 
     CityAtmosphere(Context context, WeatherSceneKind sky, boolean day, int seed, double wind, double bearing, double pm, double rain) {
@@ -29,7 +28,7 @@ final class CityAtmosphere extends LinearLayout {
         rainScale=(float)(Double.isFinite(rain) ? Math.min(1,rain/8) : 0);
         Random random=new Random(seed);
         for(int i=0;i<xs.length;i++){xs[i]=random.nextFloat();ys[i]=random.nextFloat();sizes[i]=random.nextFloat();}
-        setOrientation(VERTICAL); setWillNotDraw(false); setClipToOutline(true);
+        setOrientation(VERTICAL); setWillNotDraw(false);
     }
     private final float rainScale;
     private void veil(Canvas c, Shader shader,float x,float y,float w,float h,int alpha){
@@ -47,7 +46,6 @@ final class CityAtmosphere extends LinearLayout {
             sky==WeatherSceneKind.DRIZZLE || sky==WeatherSceneKind.THUNDER || sky==WeatherSceneKind.SLEET || sky==WeatherSceneKind.ICE;
         boolean snow=sky==WeatherSceneKind.SNOW || sky==WeatherSceneKind.SNOW_THUNDER || sky==WeatherSceneKind.BLIZZARD || sky==WeatherSceneKind.SLEET;
         boolean bright=sky==WeatherSceneKind.CLEAR || sky==WeatherSceneKind.FAIR || sky==WeatherSceneKind.PARTLY_CLOUDY;
-        if(bright && day) veil(c,light,w*(.81f+.045f*(float)Math.sin(t*.23)),80*density,w*.70f,180*density,83);
         float band=240*density;
         for(float top=(float)Math.floor(visible.top/band)*band;top<visible.bottom;top+=band) {
             if(sky!=WeatherSceneKind.CLEAR && sky!=WeatherSceneKind.UNKNOWN || haze>.05f){

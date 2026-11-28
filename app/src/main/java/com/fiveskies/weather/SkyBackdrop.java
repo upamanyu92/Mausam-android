@@ -19,14 +19,14 @@ final class SkyBackdrop extends Drawable {
     private final SkyTheme theme;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Random random = new Random(7);
-    private final float[] starX = new float[46], starY = new float[46], starSize = new float[46];
+    private final float[] starX = new float[30], starY = new float[30], starSize = new float[30];
     private Shader gradient;
 
     SkyBackdrop(SkyTheme theme) {
         this.theme = theme;
         for (int i = 0; i < starX.length; i++) {
             starX[i] = random.nextFloat();
-            starY[i] = random.nextFloat() * .62f;
+            starY[i] = random.nextFloat() * .5f;
             starSize[i] = .4f + random.nextFloat() * 1.1f;
         }
     }
@@ -64,11 +64,10 @@ final class SkyBackdrop extends Drawable {
             if (open) {
                 paint.setColor(0xFFFFFFFF);
                 for (int i = 0; i < starX.length; i++) {
-                    paint.setAlpha(Math.round(70 + 150 * starSize[i] / 1.5f));
+                    paint.setAlpha(Math.round(50 + 110 * starSize[i] / 1.5f));
                     canvas.drawCircle(starX[i] * w, starY[i] * h, starSize[i] * w * .0032f, paint);
                 }
-                glow(canvas, w * .8f, h * .1f, w * .34f, 0x40BCD2FF);
-                disc(canvas, w * .8f, h * .1f, w * .045f, 0xF2F4F8FF);
+                glow(canvas, w * .82f, h * .08f, w * .42f, 0x30BCD2FF);
             } else {
                 glow(canvas, w * .5f, h * .05f, w * .7f, 0x1E8DA6D8);
             }
