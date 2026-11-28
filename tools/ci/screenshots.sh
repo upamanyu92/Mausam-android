@@ -164,6 +164,8 @@ launch 14
 adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-1-cards"
 adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-2-outlook"
 adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-3-providers"
+adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-4-local-conditions"
+adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-5-extended-forecast"
 adb shell input keyevent KEYCODE_BACK; sleep 3
 shoot "ui-1-dashboard-day"
 tap_desc "Appearance and data settings" && sleep 2
