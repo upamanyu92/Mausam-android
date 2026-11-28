@@ -19,14 +19,19 @@ publish() {
 }
 
 # Host-side logging that survives the emulator dying: a logcat stream and a heartbeat.
-"$ADB_BIN" logcat -v time > "$OUT/logcat-stream.txt" 2>&1 &
+"$ADB_BIN" logcat -v time > "$OUT/logcat-stream.txt" 2>&1 </dev/null &
+LOGCAT_PID=$!
 (
   while true; do
     if timeout --foreground 6 "$ADB_BIN" shell echo ok </dev/null >/dev/null 2>&1; then st=up; else st=DOWN; fi
     echo "$(date +%T) $st" >> "$OUT/heartbeat.txt"
     sleep 3
   done
-) &
+) >/dev/null 2>&1 </dev/null &
+HEARTBEAT_PID=$!
+# Background helpers must not outlive the script: they would hold the CI step's output pipe open
+# and the step would only end at its timeout.
+trap 'kill "$LOGCAT_PID" "$HEARTBEAT_PID" 2>/dev/null' EXIT
 publish_diag() {
   tail -n 800 "$OUT/logcat-stream.txt" > "$OUT/logcat-tail.txt" 2>/dev/null
   publish "$OUT/logcat-tail.txt" "$OUT/heartbeat.txt" "$OUT/progress.log"
