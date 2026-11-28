@@ -83,3 +83,9 @@ Sky gradients, glass tints and text colours are defined in `SkyTheme.java`; `Sky
 ## Screenshots
 
 Pushing a `release/*` branch also installs the debug APK on an Android emulator in CI and captures the live forecast, every sky, the dashboard and the dialogs. They are attached to the `ui-preview` release. For this, the app reads an optional `sky_preview` preference such as `RAIN:night`, which only overrides the backdrop.
+
+## Releases
+
+Every commit pushed to `main` builds the debug APK in GitHub Actions and publishes it as its own release, tagged `v<versionName>-build.<run number>` (for example `v2.7-build.35`), with the commit message as the release notes. The newest one is marked **Latest**. Put `[skip release]` in a commit message to build without publishing.
+
+All builds are signed with the debug key in `app/debug.keystore`, so each release installs over the previous one without uninstalling. The key is public and only for debug builds. Google Play uploads need a separate private upload key. `versionCode` rises with the CI run number. Releases are not pruned automatically, and each one holds a roughly 21 MB APK, so delete old ones from the Releases page when you no longer need them.
