@@ -26,7 +26,7 @@ The extended forecast sits inside the Local conditions section, always visible. 
 
 Tap a city in the **Cities** list to open its forecast. The hourly strip scrolls on its own, and the city page indicator shows where you are in the saved list. Use **Cities** or the Android back button to return to the dashboard. The hero displays conditions, current temperature or forecast fallback, and the day's available low and high. **Radar** opens recent RainViewer frames for that city.
 
-The hourly strip covers the available model hours within 24 hours in IST. Switch between temperature, precipitation and wind. Rain chances are shown when 1Weather supplies a recent value for that forecast time. The remaining hours display the available MET Norway precipitation amount in millimetres. Sunrise and sunset are inserted when their times are available within the strip. The daily outlook shows up to ten model days on a shared temperature scale with a marker for today's current reading. Available ranges can cover only the remaining forecast hours.
+The hourly strip covers the available model hours within 24 hours in IST. Each hour shows temperature, rain and wind together, and a summary line says when rain is likely and when the wind peaks. Wet hours are highlighted. Rain chances are shown when 1Weather supplies a recent value for that forecast time. The remaining hours display the available MET Norway precipitation amount in millimetres. Sunrise and sunset are inserted when their times are available within the strip. The daily outlook shows up to ten model days on a shared temperature scale with a marker for today's current reading. Available ranges can cover only the remaining forecast hours.
 
 ## Weather brief
 

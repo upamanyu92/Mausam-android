@@ -100,7 +100,6 @@ public final class MainActivity extends Activity {
         boolean error, providersExpanded;
         String changeVersion, changeResult;
         boolean impacts;
-        int timelineMode;
         final EnumMap<Link, SourceState> sources = new EnumMap<>(Link.class);
     }
 
@@ -1186,59 +1185,58 @@ public final class MainActivity extends Activity {
         showPopDialog(dialog);
     }
 
-    private static final String[] TIMELINE_MODES = {"Temp", "Rain", "Wind"};
-
     private void forecastTimeline(LinearLayout parent, Weather weather, int index) {
-        int mode = cities.get(index).timelineMode;
         LinearLayout panel = column();
         panel.setPadding(dp(10), dp(10), dp(10), dp(8));
         raise(panel, FROST, 18, 2);
-        LinearLayout heading = row();
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.addView(label("Hourly · 24 h", 16, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
-        for (int i = 0; i < TIMELINE_MODES.length; i++) {
-            int choice = i;
-            TextView filter = button(TIMELINE_MODES[i], mode == i ? ACTIVE : FROST, mode == i ? INK : TEXT);
-            filter.setPadding(dp(7), 0, dp(7), 0);
-            filter.setMinWidth(dp(44));
-            action(filter, "Hourly " + TIMELINE_MODES[i], () -> {
-                if (cities.get(index).timelineMode != choice) {
-                    cities.get(index).timelineMode = choice;
-                    render(true);
-                }
-            });
-            filter.setSelected(mode == i);
-            heading.addView(filter);
-        }
-        add(panel, heading, 0);
+        add(panel, label("Hourly · 24 h", 16, TEXT, true), 0);
         Reading one = reading(index, Link.ONE_WEATHER);
-        boolean probabilities = mode == 1 && one != null && one.recent() && one.hourlyChance.length() > 0;
-        String detail = mode == 1 ? (probabilities ? "1Weather chance (%) · MET Norway amount (mm)" : "Precipitation amount · MET Norway")
-            : mode == 2 ? "Wind speed and direction · MET Norway" : "Temperature and conditions · MET Norway";
-        add(panel, label(detail + (weather.expired() || cities.get(index).error ? " · Saved" : ""), 11, MUTED, false), 6);
-        LinearLayout tiles = row();
+        boolean probabilities = one != null && one.recent() && one.hourlyChance.length() > 0;
+        String source = "Temperature, rain and wind · " + (probabilities ? "1Weather and MET Norway" : "MET Norway")
+            + (weather.expired() || cities.get(index).error ? " · Saved" : "");
+        add(panel, label(source, 11, MUTED, false), 4);
+
         LocalDateTime start = LocalDateTime.parse(Weather.time(weather.hourly, "time", weather.hour));
         LocalDateTime cutoff = start.plusHours(24);
         String[] events = {weather.sunrise, weather.sunset};
         int length = weather.hourly.optJSONArray("time").length();
+        LinearLayout tiles = row();
+        LocalDateTime firstRain = null;
+        LocalDateTime windiest = null;
+        double strongestWind = Double.NEGATIVE_INFINITY;
         for (int i = weather.hour; i < length; i++) {
             LocalDateTime time = LocalDateTime.parse(Weather.time(weather.hourly, "time", i));
             if (!time.isBefore(cutoff)) break;
-            String description = Weather.condition(Weather.code(weather.hourly, "code", i));
             int code = Weather.code(weather.hourly, "code", i);
-            String reading = temp(Weather.number(weather.hourly, "temperature", i));
-            String sub = "";
-            if (mode == 1) {
-                double chance = probabilities ? one.chanceAt(time.atZone(IST).toInstant()) : Double.NaN;
-                reading = Double.isFinite(chance) ? value(chance, 0, "%")
-                    : value(Weather.number(weather.hourly, "rain", i), 1, " mm");
-                sub = Double.isFinite(chance) ? "Chance" : "Amount";
-            } else if (mode == 2) {
-                reading = value(Weather.number(weather.hourly, "wind", i), 0, " km/h");
-                double bearing = Weather.number(weather.hourly, "bearing", i);
-                sub = Double.isFinite(bearing) ? direction(bearing) : "";
+            String description = Weather.condition(code);
+            double temperature = Weather.number(weather.hourly, "temperature", i);
+            double amount = Weather.number(weather.hourly, "rain", i);
+            double chance = probabilities ? one.chanceAt(time.atZone(IST).toInstant()) : Double.NaN;
+            double wind = Weather.number(weather.hourly, "wind", i);
+            double bearing = Weather.number(weather.hourly, "bearing", i);
+
+            // Rain: chance when 1Weather supplies it, otherwise the MET Norway amount. Wet hours are highlighted.
+            String rain;
+            boolean wet;
+            if (Double.isFinite(chance)) {
+                rain = value(chance, 0, "%");
+                wet = chance >= 50;
+            } else if (Double.isFinite(amount)) {
+                rain = amount < .05 ? "Dry" : value(amount, 1, " mm");
+                wet = amount >= .5;
+            } else {
+                rain = "—";
+                wet = false;
             }
-            addTimelineTile(tiles, time.format(CLOCK), code, Weather.code(weather.hourly, "daylight", i) != 0, reading, sub, description);
+            if (wet && firstRain == null) firstRain = time;
+            if (Double.isFinite(wind) && wind > strongestWind) {
+                strongestWind = wind;
+                windiest = time;
+            }
+            String windText = value(wind, 0, " km/h") + (Double.isFinite(bearing) ? " " + direction(bearing) : "");
+            addTimelineTile(tiles, time.format(CLOCK), code, Weather.code(weather.hourly, "daylight", i) != 0,
+                temp(temperature), rain, wet, windText, description);
+
             LocalDateTime until = i + 1 == length ? time.plusHours(1)
                 : LocalDateTime.parse(Weather.time(weather.hourly, "time", i + 1));
             for (int event = 0; event < events.length; event++) {
@@ -1246,28 +1244,47 @@ public final class MainActivity extends Activity {
                 LocalDateTime sun = LocalDateTime.parse(events[event]);
                 if (!sun.isBefore(time) && sun.isBefore(until) && sun.isBefore(cutoff)
                         && sun.isAfter(LocalDateTime.now(IST))) {
-                    addTimelineTile(tiles, sun.format(CLOCK), 0, true, event == 0 ? "Sunrise" : "Sunset", "", "");
+                    addTimelineTile(tiles, sun.format(CLOCK), 0, true, event == 0 ? "Sunrise" : "Sunset",
+                        "", false, "", "");
                 }
             }
         }
+        add(panel, timelineSummary(firstRain, windiest, strongestWind), 10);
         add(panel, horizontal(tiles), 10);
         add(parent, panel, 15);
     }
 
-    private void addTimelineTile(LinearLayout tiles, String time, int code, boolean day, String reading,
-                                 String sub, String description) {
+    /** One line that reads the next 24 hours instead of asking the user to switch views. */
+    private TextView timelineSummary(LocalDateTime firstRain, LocalDateTime windiest, double strongestWind) {
+        String text;
+        boolean alert = firstRain != null;
+        if (firstRain != null) text = "Rain likely from " + firstRain.format(CLOCK) + " IST";
+        else text = "No rain likely in the next 24 h";
+        if (windiest != null && strongestWind >= 25) {
+            text += " · Windiest around " + windiest.format(CLOCK) + " (" + value(strongestWind, 0, " km/h") + ")";
+        }
+        TextView view = label(text, 13, alert ? CYAN : TEXT, true);
+        view.setContentDescription(text);
+        return view;
+    }
+
+    private void addTimelineTile(LinearLayout tiles, String time, int code, boolean day, String temperature,
+                                 String rain, boolean wet, String wind, String description) {
         LinearLayout tile = column();
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
         tile.setPadding(dp(4), dp(8), dp(4), dp(8));
         raise(tile, INSET, 14, 0);
         tile.addView(label(time, 11, MUTED, true));
         tile.addView(new SkyIcon(this, code, day, false), dp(35), dp(35));
-        tile.addView(label(reading, 14, TEXT, true));
-        if (!sub.isEmpty()) add(tile, label(sub, 10, CYAN, false), 3);
-        tile.setContentDescription(time + ", " + description + " " + reading + " " + sub);
+        tile.addView(label(temperature, 15, TEXT, true));
+        if (!rain.isEmpty()) add(tile, label(rain, 11, wet ? CYAN : MUTED, wet), 3);
+        if (!wind.isEmpty()) add(tile, label(wind, 10, MUTED, false), 2);
+        String spoken = time + ", " + description + ", " + temperature
+            + (rain.isEmpty() ? "" : ", rain " + rain) + (wind.isEmpty() ? "" : ", wind " + wind);
+        tile.setContentDescription(spoken);
         tile.setFocusable(true);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(
-            dp(getResources().getConfiguration().fontScale > 1.3f ? 116 : 76), -2);
+            dp(getResources().getConfiguration().fontScale > 1.3f ? 128 : 92), -2);
         size.rightMargin = dp(6);
         tiles.addView(tile, size);
     }
