@@ -289,6 +289,24 @@ final class Weather {
         return Double.isFinite(number) ? number : JSONObject.NULL;
     }
 
+    /**
+     * Forecast temperature at {@code nowMillis}, interpolated between the current and next hourly points.
+     * Using the hour-start value alone can be up to an hour stale.
+     */
+    double temperatureAt(long nowMillis) {
+        double start = number(hourly, "temperature", hour);
+        if (!Double.isFinite(start)) return current.optDouble("air_temperature");
+        int count = hourly.optJSONArray("time").length();
+        if (hour + 1 >= count) return start;
+        double end = number(hourly, "temperature", hour + 1);
+        if (!Double.isFinite(end)) return start;
+        long from = LocalDateTime.parse(time(hourly, "time", hour)).atZone(IST).toInstant().toEpochMilli();
+        long to = LocalDateTime.parse(time(hourly, "time", hour + 1)).atZone(IST).toInstant().toEpochMilli();
+        if (to <= from) return start;
+        double fraction = Math.max(0, Math.min(1, (nowMillis - from) / (double) (to - from)));
+        return start + (end - start) * fraction;
+    }
+
     static double number(JSONObject section, String field, int index) {
         JSONArray values = section.optJSONArray(field);
         return values == null ? Double.NaN : values.optDouble(index, Double.NaN);

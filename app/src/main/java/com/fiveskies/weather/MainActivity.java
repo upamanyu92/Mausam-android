@@ -842,7 +842,7 @@ public final class MainActivity extends Activity {
         raise(card, HERO, 24, 0);
         card.setPadding(0, dp(2), 0, dp(12));
         double temperature = current && Double.isFinite(supplemental.temperature) ? supplemental.temperature
-            : forecast == null ? Double.NaN : forecast.optDouble("air_temperature");
+            : weather == null ? Double.NaN : weather.temperatureAt(System.currentTimeMillis());
         String readingTime = current ? supplemental.observedAt.format(CLOCK) + " IST · wttr.in"
             : forecast == null ? "Observation unavailable" : "MET Norway forecast";
         if (useOne) {
@@ -882,7 +882,10 @@ public final class MainActivity extends Activity {
         weatherBriefSection(card, index, city, brief);
         newsSection(card, index, city);
         if (weather != null) {
-            forecastTimeline(card, weather, index);
+            double metNow = weather.temperatureAt(System.currentTimeMillis());
+            double offset = observation && Double.isFinite(temperature) && Double.isFinite(metNow)
+                ? Math.max(-6, Math.min(6, temperature - metNow)) : 0;
+            forecastTimeline(card, weather, index, offset);
             temperatureOutlook(card, weather, temperature);
         } else {
             add(card, label(emptyStatus(index), 13, MUTED, false), 15);
@@ -1163,7 +1166,7 @@ public final class MainActivity extends Activity {
         conditionLine.setShadowLayer(dp(6), 0, dp(1), 0x33000000);
         add(hero, conditionLine, 0);
         if (weather != null) {
-            TextView range = label(highLow(weather), 17, TEXT, false);
+            TextView range = label(highLow(weather, temperature), 17, TEXT, false);
             range.setGravity(Gravity.CENTER);
             add(hero, range, 4);
         }
@@ -1191,7 +1194,7 @@ public final class MainActivity extends Activity {
         showPopDialog(dialog);
     }
 
-    private void forecastTimeline(LinearLayout parent, Weather weather, int index) {
+    private void forecastTimeline(LinearLayout parent, Weather weather, int index, double offset) {
         LinearLayout panel = column();
         panel.setPadding(dp(10), dp(10), dp(10), dp(8));
         raise(panel, FROST, 18, 2);
@@ -1199,6 +1202,7 @@ public final class MainActivity extends Activity {
         Reading one = reading(index, Link.ONE_WEATHER);
         boolean probabilities = one != null && one.recent() && one.hourlyChance.length() > 0;
         String source = "Temperature, rain and wind · " + (probabilities ? "1Weather and MET Norway" : "MET Norway")
+            + (Math.abs(offset) >= .5 ? " · temperatures eased from the latest reading" : "")
             + (weather.expired() || cities.get(index).error ? " · Saved" : "");
         add(panel, label(source, 11, MUTED, false), 4);
 
@@ -1215,7 +1219,9 @@ public final class MainActivity extends Activity {
             if (!time.isBefore(cutoff)) break;
             int code = Weather.code(weather.hourly, "code", i);
             String description = Weather.condition(code);
-            double temperature = Weather.number(weather.hourly, "temperature", i);
+            // The forecast is a model. Start from the latest real reading and let the model take over over 8 hours.
+            double ahead = Math.max(0, (ForecastPlanner.millis(weather, i) - System.currentTimeMillis()) / (double) ForecastPlanner.HOUR);
+            double temperature = Weather.number(weather.hourly, "temperature", i) + offset * Math.max(0, 1 - ahead / 8);
             double amount = Weather.number(weather.hourly, "rain", i);
             double chance = probabilities ? one.chanceAt(time.atZone(IST).toInstant()) : Double.NaN;
             double wind = Weather.number(weather.hourly, "wind", i);
@@ -1301,6 +1307,10 @@ public final class MainActivity extends Activity {
         double minimum = Double.POSITIVE_INFINITY, maximum = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < count; i++) {
             double low = Weather.number(daily, "low", i), high = Weather.number(daily, "high", i);
+            if (Double.isFinite(temperature) && LocalDate.parse(Weather.time(daily, "time", i)).equals(LocalDate.now(IST))) {
+                low = Math.min(low, temperature);
+                high = Math.max(high, temperature);
+            }
             if (Double.isFinite(low)) minimum = Math.min(low, minimum);
             if (Double.isFinite(high)) maximum = Math.max(high, maximum);
         }
@@ -1320,6 +1330,10 @@ public final class MainActivity extends Activity {
             boolean partial = daily.optJSONArray("partial").optBoolean(i);
             int code = Weather.code(daily, "code", i);
             double low = Weather.number(daily, "low", i), high = Weather.number(daily, "high", i);
+            if (today && Double.isFinite(temperature)) {
+                low = Math.min(low, temperature);
+                high = Math.max(high, temperature);
+            }
             TextView name = label(dateLabel + (partial ? "*" : ""), 12, TEXT, true);
             name.setMinWidth(dp(55));
             item.addView(name);
@@ -1717,9 +1731,11 @@ public final class MainActivity extends Activity {
         row.addView(text);
     }
 
-    private String highLow(Weather weather) {
-        return (weather.daily.optJSONArray("partial").optBoolean(0) ? "Remaining  " : "") + "H " + temp(Weather.number(weather.daily, "high", 0))
-            + "   L " + temp(Weather.number(weather.daily, "low", 0));
+    /** Today's high and low. A real reading outside the forecast range widens it, so the high is never below "now". */
+    private String highLow(Weather weather, double current) {
+        double high = Weather.number(weather.daily, "high", 0), low = Weather.number(weather.daily, "low", 0);
+        if (Double.isFinite(current)) { high = Math.max(high, current); low = Math.min(low, current); }
+        return (weather.daily.optJSONArray("partial").optBoolean(0) ? "Remaining  " : "") + "H " + temp(high) + "   L " + temp(low);
     }
 
     private static int currentCode(Weather weather) {
