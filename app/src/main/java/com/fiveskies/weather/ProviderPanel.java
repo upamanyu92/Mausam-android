@@ -20,9 +20,7 @@ final class ProviderPanel {
     int slot=-1;
     Link source;
 
-    private final ThemePalette palette;
-
-    ProviderPanel(Activity activity,boolean light){this.activity=activity;this.palette=ThemePalette.of(light);}
+    ProviderPanel(Activity activity){this.activity=activity;}
     void close(){
         if(container!=null && container.getParent()!=null)((ViewGroup)container.getParent()).removeView(container);
         if(radar!=null){radar.release();radar=null;}
@@ -45,7 +43,7 @@ final class ProviderPanel {
         try {web=new WebView(activity);} catch(RuntimeException unavailable){
             notice.setText("Android System WebView is unavailable.");return;
         }
-        web.setBackgroundColor(palette.webBackground);
+        web.setBackgroundColor(0xFF14264A);
         web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
         web.getSettings().setGeolocationEnabled(false);

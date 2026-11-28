@@ -1,21 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mirrors ThemePalette.java. Keep both in sync when changing a colour. -->
+<!-- Window-level colours only. Sky gradients and glass are drawn in code; see SkyTheme.java. -->
 <resources>
-    <!-- Noir (dark) -->
-    <color name="dark_background">#0A0A0B</color>
-    <color name="dark_text">#F4F4F0</color>
-    <color name="dark_text_muted">#A2A2A8</color>
-    <color name="dark_accent">#D7FF3F</color>
-    <color name="dark_dialog">#141416</color>
-
-    <!-- Paper (light) -->
-    <color name="light_background">#F3F0E8</color>
-    <color name="light_text">#111111</color>
-    <color name="light_text_muted">#5A5852</color>
-    <color name="light_accent">#3F5200</color>
-    <color name="light_dialog">#FFFFFF</color>
+    <color name="sky_window">#1B47A0</color>
+    <color name="sky_text">#FFFFFF</color>
+    <color name="sky_text_muted">#F0F5FD</color>
+    <color name="sky_accent">#D9F4FF</color>
+    <color name="sky_dialog">#0F2342</color>
 
     <!-- Launcher icon -->
-    <color name="icon_background">#0A0A0B</color>
-    <color name="icon_accent">#D7FF3F</color>
+    <color name="icon_sky">#2556A8</color>
+    <color name="icon_glow">#4F82CF</color>
+    <color name="icon_sun">#FFD45E</color>
+    <color name="icon_cloud">#FFFFFF</color>
 </resources>

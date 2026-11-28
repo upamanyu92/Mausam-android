@@ -100,29 +100,30 @@ PY
   return 1
 }
 
-run_theme() { # $1 = file prefix, $2 = appearance value
-  log "== theme $1 =="
+# Changes one preference of the installed app (the app must not be running).
+setpref() { # name type value ("" removes the entry)
+  adb exec-out run-as "$PKG" cat shared_prefs/weather.xml > /tmp/w.xml
+  python3 "$(dirname "$0")/setpref.py" /tmp/w.xml "$1" "$2" "$3"
+  adb push /tmp/w.xml /data/local/tmp/weather.xml >/dev/null
+  adb shell chmod 644 /data/local/tmp/weather.xml
+  adb shell run-as "$PKG" cp /data/local/tmp/weather.xml shared_prefs/weather.xml
+}
+
+launch() { # $1 = seconds to wait for the first frame
   adb shell am force-stop "$PKG"
-  seed "$2"
-  log "seeded prefs"
   adb shell am start -n "$ACT" >/dev/null
-  log "launched"
-  for _ in 1 2 3 4 5 6 7; do
-    sleep 5
-    alive || { log "EMULATOR WENT AWAY after launch"; publish_diag; exit 2; }
+  for _ in $(seq 1 "$1"); do
+    sleep 1
   done
-  diag
-  shoot "$1-1-forecast"
-  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-2-forecast-news-hourly"
-  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-3-forecast-outlook"
-  adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "$1-4-forecast-providers"
-  adb shell input keyevent KEYCODE_BACK; sleep 3
-  shoot "$1-5-dashboard"
-  tap_desc "Appearance and data settings" && sleep 2
-  shoot "$1-6-settings-dialog"
-  adb shell input keyevent KEYCODE_BACK; sleep 2
-  tap_desc "Manage cities" && sleep 2
-  shoot "$1-7-manage-cities"
+  alive || { log "EMULATOR WENT AWAY after launch"; publish_diag; exit 2; }
+}
+
+# Sky preview: SCENE:day|night overrides only the backdrop, so every sky can be shown on one forecast.
+sky() { # $1 = file label, $2 = preview value
+  setpref sky_preview string "$2"
+  log "== sky $1 ($2) =="
+  launch 14
+  shoot "sky-$1"
 }
 
 # Baseline: a stock app must survive and be capturable before we blame Mausam.
@@ -136,8 +137,46 @@ else
   log "BASELINE FAILED: emulator died on a stock app"; publish_diag; exit 2
 fi
 
-run_theme noir 2
-run_theme paper 1
+adb shell am force-stop "$PKG"
+seed 0
+log "seeded prefs"
+launch 40
+diag
+shoot "01-live-conditions"
+
+sky 02-clear-day CLEAR:day
+sky 03-clear-night CLEAR:night
+sky 04-partly-cloudy PARTLY_CLOUDY:day
+sky 05-cloudy CLOUDY:day
+sky 06-fog FOG:day
+sky 07-rain RAIN:day
+sky 08-thunder-night THUNDER:night
+sky 09-snow SNOW:day
+
+# Cards, outlook and the rest of the page on a clear day sky.
+setpref sky_preview string CLEAR:day
+launch 14
+adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-1-cards"
+adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-2-outlook"
+adb shell input swipe 540 1800 540 600 400; sleep 2; shoot "page-3-providers"
+adb shell input keyevent KEYCODE_BACK; sleep 3
+shoot "ui-1-dashboard-day"
+tap_desc "Appearance and data settings" && sleep 2
+shoot "ui-2-settings-dialog"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_desc "Manage cities" && sleep 2
+shoot "ui-3-manage-cities"
+
+# The same screens with the night sky forced.
+adb shell am force-stop "$PKG"
+setpref appearance int 2
+setpref sky_preview string ""
+launch 14
+adb shell input keyevent KEYCODE_BACK; sleep 3
+shoot "ui-4-dashboard-night"
+tap_desc "Manage cities" && sleep 2
+shoot "ui-5-manage-cities-night"
+
 publish_diag
 log "done"
 ls -l "$OUT"

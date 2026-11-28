@@ -1,10 +1,11 @@
 package com.fiveskies.weather;
 
-import static com.fiveskies.weather.PopSurface.Tone.ACTIVE;
-import static com.fiveskies.weather.PopSurface.Tone.DIALOG;
-import static com.fiveskies.weather.PopSurface.Tone.FROST;
-import static com.fiveskies.weather.PopSurface.Tone.HERO;
-import static com.fiveskies.weather.PopSurface.Tone.PLUNK;
+import static com.fiveskies.weather.GlassSurface.Tone.ACTIVE;
+import static com.fiveskies.weather.GlassSurface.Tone.DIALOG;
+import static com.fiveskies.weather.GlassSurface.Tone.FROST;
+import static com.fiveskies.weather.GlassSurface.Tone.HERO;
+import static com.fiveskies.weather.GlassSurface.Tone.INSET;
+import static com.fiveskies.weather.GlassSurface.Tone.PLUNK;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -49,8 +50,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    // Assigned from ThemePalette in palette(); see ThemePalette for the values.
-    private int INK, DIVIDER, TEXT, MUTED, ACCENT, AMBER, CYAN, RIPPLE;
+    // Text colours are identical in every sky; see SkyTheme.
+    private static final int INK = SkyTheme.ON_ACTIVE, DIVIDER = SkyTheme.DIVIDER, TEXT = SkyTheme.TEXT,
+        MUTED = SkyTheme.MUTED, ACCENT = SkyTheme.ACCENT, AMBER = SkyTheme.AMBER, CYAN = SkyTheme.CYAN,
+        RIPPLE = SkyTheme.RIPPLE;
+    /** The sky currently painted behind the app. Glass surfaces read it at draw time. */
+    private SkyTheme sky = SkyTheme.of(WeatherSceneKind.CLEAR, false);
+    /** 0 = follow conditions, 1 = always day sky, 2 = always night sky. */
+    private int appearance;
+    /** Optional sky override for screenshots, from the "sky_preview" preference, e.g. RAIN:night. */
+    private WeatherSceneKind previewKind;
+    private boolean previewNight;
     private static final ZoneId IST = Weather.IST;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH);
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
@@ -114,21 +124,18 @@ public final class MainActivity extends Activity {
     private int pending;
     private long lastAttempt;
     private LinearLayout root;
-    private View pinnedSky;
     private ScrollView scroll;
     private TextView refreshButton;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         prefs=getSharedPreferences("weather",MODE_PRIVATE);
-        int mode=prefs.getInt("appearance",0);
-        light=mode==1 || mode==0 && (getResources().getConfiguration().uiMode & 48)==16;
-        if(light)setTheme(R.style.AppLight);
-        loadColorTokens();
+        appearance=prefs.getInt("appearance",0);
+        readSkyPreview();
         language=prefs.getString("brief_language","en");lowData=prefs.getBoolean("low_data",false);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         prefs = getSharedPreferences("weather", MODE_PRIVATE);
-        panel = new ProviderPanel(this, light);
+        panel = new ProviderPanel(this);
         boolean migrateLegacyCities = !prefs.contains("slot_count") && !prefs.getAll().isEmpty();
         Weather.City[] legacyDefaults = Weather.cities();
         int count = Math.max(CURRENT_LOCATION + 1, prefs.getInt("slot_count", 0));
@@ -179,7 +186,7 @@ public final class MainActivity extends Activity {
         migration.apply();
         fahrenheit = prefs.getBoolean("fahrenheit", false);
         root = column();
-        palette();
+        setSky(WeatherSceneKind.CLEAR, !deviceNight());
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
@@ -594,18 +601,12 @@ public final class MainActivity extends Activity {
         root.removeAllViews();
         pager = null;
         boolean forecast = focusedCity >= 0 && cities.get(focusedCity).city != null;
-        pinnedSky=null;
+        if (!forecast) setSky(WeatherSceneKind.CLEAR, !deviceNight());
         if (forecast) {
             LinearLayout controls = column();
             controls.setPadding(dp(18), dp(12), dp(18), dp(6));
             cityNavigation(controls);
             root.addView(controls, new LinearLayout.LayoutParams(-1, -2));
-            if(!lowData){
-                pinnedSky=new View(this);
-                pinnedSky.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                int height=Math.min(116,Math.max(56,getResources().getConfiguration().screenHeightDp/7));
-                root.addView(pinnedSky,new LinearLayout.LayoutParams(-1,dp(height)));
-            }
         }
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -831,11 +832,11 @@ public final class MainActivity extends Activity {
         }
         Reading air = reading(index, Link.PLUME);
         double pm = air != null && air.recent() ? air.pm : Double.NaN;
-        if(pinnedSky!=null)pinnedSky.setBackground(new CitySky(city,scene,System.currentTimeMillis(),ThemePalette.of(light).skyDim));
+        setSky(scene, day);
         LinearLayout card = lowData ? column() : new CityAtmosphere(this, scene, day, city.name.hashCode(), speed, bearing, pm,
             recentOne ? one.rate : expected);
         raise(card, HERO, 24, 0);
-        card.setPadding(dp(16), dp(16), dp(16) + dp(3), dp(13) + dp(3));
+        card.setPadding(0, dp(2), 0, dp(12));
         double temperature = current && Double.isFinite(supplemental.temperature) ? supplemental.temperature
             : forecast == null ? Double.NaN : forecast.optDouble("air_temperature");
         String readingTime = current ? supplemental.observedAt.format(CLOCK) + " IST · wttr.in"
@@ -1133,30 +1134,53 @@ public final class MainActivity extends Activity {
 
     private void forecastHero(LinearLayout parent, Weather.City city, Weather weather, WeatherSceneKind kind,
                               boolean day, String condition, double temperature, String readingTime) {
-        LinearLayout hero = row();
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout copy = column();
-        add(copy, eyebrow(focusedCity == CURRENT_LOCATION ? "Current location" : city.location(), CYAN), 0);
-        TextView name = label(city.name, 30, TEXT, true);
+        LinearLayout hero = column();
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView place = eyebrow(focusedCity == CURRENT_LOCATION ? "Current location" : city.location(), MUTED);
+        place.setGravity(Gravity.CENTER);
+        add(hero, place, 6);
+        TextView name = label(city.name, 34, TEXT, false);
+        name.setGravity(Gravity.CENTER);
+        name.setShadowLayer(dp(8), 0, dp(1), 0x40000000);
         if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
-        add(copy, name, 5);
-        TextView degrees = label(temp(temperature), 64, TEXT, false);
-        degrees.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        degrees.setLetterSpacing(-.03f);
-        add(copy, degrees, 3);
-        add(copy, label(condition, 14, TEXT, true), 3);
-        if (weather != null) add(copy, label(highLow(weather), 13, ACCENT, true), 5);
-        add(copy, label(readingTime, 11, MUTED, false), 7);
-        hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        add(hero, name, 2);
 
-        LinearLayout visual = column();
-        visual.setGravity(Gravity.CENTER_HORIZONTAL);
-        int width = Math.min(160, Math.max(86, getResources().getConfiguration().screenWidthDp * 35 / 100));
-        if(!lowData)visual.addView(new WeatherScene(this, kind, day, city.name.hashCode()), dp(width), dp(width * .85f));
-        TextView radar = button("Radar  ↗", FROST, CYAN);
-        action(radar, "Open radar for " + city.name, () -> showRadar(city));
-        if(!lowData)visual.addView(radar);
-        hero.addView(visual);
+        LinearLayout figure = row();
+        figure.setGravity(Gravity.CENTER_VERTICAL);
+        TextView degrees = label(temp(temperature), 96, TEXT, false);
+        degrees.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+        degrees.setLetterSpacing(-.02f);
+        degrees.setShadowLayer(dp(10), 0, dp(2), 0x33000000);
+        figure.addView(degrees);
+        if (!lowData) {
+            int width = Math.min(120, Math.max(72, getResources().getConfiguration().screenWidthDp * 24 / 100));
+            LinearLayout.LayoutParams art = new LinearLayout.LayoutParams(dp(width), dp(width * .85f));
+            art.leftMargin = dp(2);
+            figure.addView(new WeatherScene(this, kind, day, city.name.hashCode()), art);
+        }
+        LinearLayout.LayoutParams figureSize = new LinearLayout.LayoutParams(-2, -2);
+        figureSize.topMargin = dp(0);
+        hero.addView(figure, figureSize);
+
+        TextView conditionLine = label(condition, 20, TEXT, false);
+        conditionLine.setGravity(Gravity.CENTER);
+        conditionLine.setShadowLayer(dp(6), 0, dp(1), 0x33000000);
+        add(hero, conditionLine, 0);
+        if (weather != null) {
+            TextView range = label(highLow(weather), 17, TEXT, false);
+            range.setGravity(Gravity.CENTER);
+            add(hero, range, 4);
+        }
+        TextView observed = label(readingTime, 12, MUTED, false);
+        observed.setGravity(Gravity.CENTER);
+        add(hero, observed, 6);
+        if (!lowData) {
+            TextView radar = button("Radar  ↗", FROST, CYAN);
+            action(radar, "Open radar for " + city.name, () -> showRadar(city));
+            LinearLayout.LayoutParams radarSize = new LinearLayout.LayoutParams(-2, -2);
+            radarSize.topMargin = dp(10);
+            hero.addView(radar, radarSize);
+        }
         add(parent, hero, 4);
     }
 
@@ -1244,7 +1268,7 @@ public final class MainActivity extends Activity {
         LinearLayout tile = column();
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
         tile.setPadding(dp(4), dp(8), dp(4), dp(8));
-        raise(tile, FROST, 12, 0);
+        raise(tile, INSET, 14, 0);
         tile.addView(label(time, 11, MUTED, true));
         tile.addView(new SkyIcon(this, code, day, false), dp(35), dp(35));
         tile.addView(label(reading, 14, TEXT, true));
@@ -1287,7 +1311,7 @@ public final class MainActivity extends Activity {
             item.addView(name);
             item.addView(new SkyIcon(this, code, true, false), dp(31), dp(31));
             metricColumn(item, temp(low), MUTED, 32);
-            item.addView(new TemperatureRange(this, light, low, high, minimum, maximum, today ? temperature : Double.NaN),
+            item.addView(new TemperatureRange(this, low, high, minimum, maximum, today ? temperature : Double.NaN),
                 new LinearLayout.LayoutParams(0, dp(24), 1));
             metricColumn(item, temp(high), AMBER, 32);
             item.setContentDescription(dateLabel + (partial ? ", remaining hours" : "") + ", " + Weather.condition(code)
@@ -1593,13 +1617,10 @@ public final class MainActivity extends Activity {
         dialog.show();
         android.view.Window window = dialog.getWindow();
         window.setBackgroundDrawable(surface(DIALOG, 26));
-        window.setDimAmount(.72f);
+        window.setDimAmount(.5f);
+        if (Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(dp(28));
         TextView title = dialog.findViewById(getResources().getIdentifier("alertTitle", "id", "android"));
-        if (title != null) {
-            title.setAllCaps(true);
-            title.setLetterSpacing(.08f);
-            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        }
+        if (title != null) title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
 
     private void openLink(String url) {
@@ -1770,24 +1791,21 @@ public final class MainActivity extends Activity {
 
     /** Small uppercase, letter-spaced section label. */
     private TextView eyebrow(String text, int color) {
-        TextView view = label(text.toUpperCase(Locale.ROOT), 11, color, true);
-        view.setLetterSpacing(.14f);
+        TextView view = label(text.toUpperCase(Locale.ROOT), 12, color, true);
+        view.setLetterSpacing(.08f);
         return view;
     }
 
-    private TextView button(String text, PopSurface.Tone tone, int foreground) {
+    private TextView button(String text, GlassSurface.Tone tone, int foreground) {
         TextView button = label(text, 13, foreground, true);
-        button.setAllCaps(true);
-        button.setLetterSpacing(.06f);
         button.setSingleLine();
-        PopSurface face = surface(tone == FROST ? PLUNK : tone, 16);
-        int lift = Math.round(face.depth());
-        button.setMinHeight(dp(48) + lift);
-        button.setMinWidth(dp(48) + lift);
+        button.setMinHeight(dp(48));
+        button.setMinWidth(dp(48));
         button.setEllipsize(TextUtils.TruncateAt.END);
-        button.setPadding(dp(14), 0, dp(14) + lift, lift);
+        button.setPadding(dp(16), 0, dp(16), 0);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), face, rippleMask(16)));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE),
+            surface(tone == FROST ? PLUNK : tone, 24), rippleMask(24)));
         return button;
     }
 
@@ -1804,13 +1822,12 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private PopSurface surface(PopSurface.Tone tone, int radius) {
-        return new PopSurface(light, tone, dp(radius), getResources().getDisplayMetrics().density);
+    private GlassSurface surface(GlassSurface.Tone tone, int radius) {
+        return new GlassSurface(() -> sky, tone, dp(radius), getResources().getDisplayMetrics().density);
     }
 
-    private void raise(View view, PopSurface.Tone tone, int radius, int elevation) {
+    private void raise(View view, GlassSurface.Tone tone, int radius, int elevation) {
         view.setBackground(surface(tone, radius));
-        view.setElevation(dp(elevation));
     }
 
     private GradientDrawable rippleMask(int radius) {
@@ -1820,10 +1837,10 @@ public final class MainActivity extends Activity {
         return mask;
     }
 
-    private boolean light, lowData, speechReady;
+    private boolean lowData, speechReady;
     private android.speech.tts.TextToSpeech speech;
     private String language;
-    private int dialogTheme() { return light ? R.style.PopLightDialog : R.style.PopDialog; }
+    private int dialogTheme() { return R.style.PopDialog; }
     /** Builder whose show() always applies the flat pop surface and heading style. */
     private final class PopBuilder extends AlertDialog.Builder {
         PopBuilder() { super(MainActivity.this, dialogTheme()); }
@@ -1838,19 +1855,32 @@ public final class MainActivity extends Activity {
     private TextView control(String title,Runnable click) {
         TextView v=button(title,FROST,TEXT); action(v,title.equals("☼")?"Appearance and data settings":title,click); return v;
     }
-    private void loadColorTokens() {
-        ThemePalette p=ThemePalette.of(light);
-        TEXT=p.text; MUTED=p.muted; ACCENT=p.accent; CYAN=p.cyan; AMBER=p.amber;
-        DIVIDER=p.divider; INK=p.onActive; RIPPLE=p.ripple;
+    private boolean deviceNight() { return (getResources().getConfiguration().uiMode & 48) == 32; }
+
+    private void readSkyPreview() {
+        String value = prefs.getString("sky_preview", null);
+        if (value == null) return;
+        try {
+            String[] parts = value.split(":");
+            previewKind = WeatherSceneKind.valueOf(parts[0].trim().toUpperCase(Locale.ROOT));
+            previewNight = parts.length > 1 && parts[1].trim().equalsIgnoreCase("night");
+        } catch (IllegalArgumentException ignored) {
+            previewKind = null;
+        }
     }
-    private void palette() {
-        ThemePalette p=ThemePalette.of(light);
-        getWindow().setStatusBarColor(p.systemBar); getWindow().setNavigationBarColor(p.systemBar);
-        getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
-        root.setBackgroundColor(p.backdrop);
+
+    /** Paints the sky for the given conditions behind the whole app and tints the system bars to match. */
+    private void setSky(WeatherSceneKind kind, boolean day) {
+        boolean night = appearance == 1 ? false : appearance == 2 ? true : !day;
+        if (previewKind != null) { kind = previewKind; night = previewNight; }
+        sky = SkyTheme.of(kind, night);
+        getWindow().setStatusBarColor(sky.top);
+        getWindow().setNavigationBarColor(sky.bottom);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        if (root != null) root.setBackground(new SkyBackdrop(sky));
     }
     private void settings() {
-        String[] modes={"Follow device theme","Light · Paper","Dark · Noir","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
+        String[] modes={"Follow conditions","Day sky","Night sky","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
         dialog().setTitle("Appearance & data").setItems(modes,(d,i)->{
             if(i<3){prefs.edit().putInt("appearance",i).apply();recreate();}
             else if(i==3){lowData=!lowData;prefs.edit().putBoolean("low_data",lowData).apply();panel.close();refresh(false);}

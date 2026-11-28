@@ -1,9 +1,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp"
     android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="@color/icon_background" android:pathData="M0,0H108V108H0Z" />
-    <!-- hard extruded edge -->
-    <path android:fillColor="#8EA824" android:pathData="M63,29 A20,20 0,1 0,63 69 A20,20 0,1 0,63 29Z" />
-    <path android:fillColor="@color/icon_accent" android:pathData="M60,25 A20,20 0,1 0,60 65 A20,20 0,1 0,60 25Z" />
-    <path android:fillColor="#2E2E34" android:pathData="M37,58C38,47 56,43 64,59C84,57 88,82 71,85H36C18,85 18,61 37,58Z" />
-    <path android:fillColor="#F4F4F0" android:pathData="M34,54C35,43 53,39 61,55C81,53 85,78 68,81H33C15,81 15,57 34,54Z" />
+    <path android:fillColor="@color/icon_sky" android:pathData="M0,0H108V108H0Z" />
+    <!-- sun glow -->
+    <path android:fillColor="@color/icon_glow" android:fillAlpha="0.55" android:pathData="M30,22 A34,34 0,1 0,30 90 A34,34 0,1 0,30 22Z" />
+    <path android:fillColor="@color/icon_sun" android:pathData="M60,24 A19,19 0,1 0,60 62 A19,19 0,1 0,60 24Z" />
+    <path android:fillColor="@color/icon_cloud" android:pathData="M34,54C35,43 53,39 61,55C81,53 85,78 68,81H33C15,81 15,57 34,54Z" />
 </vector>

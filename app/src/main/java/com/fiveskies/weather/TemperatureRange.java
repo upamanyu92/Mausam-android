@@ -10,11 +10,10 @@ import android.view.View;
 final class TemperatureRange extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final double low, high, minimum, span, now;
-    private final ThemePalette palette;
+    private static final int[] GRADIENT = {0xFF5CE0F0, 0xFFF5D547, 0xFFF59A3C};
 
-    TemperatureRange(Context context, boolean light, double low, double high, double minimum, double maximum, double now) {
+    TemperatureRange(Context context, double low, double high, double minimum, double maximum, double now) {
         super(context);
-        this.palette = ThemePalette.of(light);
         this.low = low;
         this.high = high;
         this.minimum = minimum;
@@ -25,7 +24,7 @@ final class TemperatureRange extends View {
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         if (width > 0) paint.setShader(new LinearGradient(0, 0, width, 0,
-            palette.rangeGradient, null, Shader.TileMode.CLAMP));
+            GRADIENT, null, Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -35,7 +34,7 @@ final class TemperatureRange extends View {
         Paint track = paint;
         Shader gradient = track.getShader();
         track.setShader(null);
-        track.setColor(palette.rangeTrack);
+        track.setColor(0x38FFFFFF);
         canvas.drawRoundRect(start, y - 3 * density, end, y + 3 * density, 3 * density, 3 * density, track);
         if (Double.isFinite(low) && Double.isFinite(high)) {
             float left = position(low, start, end);
@@ -44,12 +43,11 @@ final class TemperatureRange extends View {
             track.setShader(gradient);
             canvas.drawRoundRect(left, y - 4 * density, right, y + 4 * density, 4 * density, 4 * density, track);
             track.setShader(null);
-            track.setColor(palette.rangeMarker);
             if (Double.isFinite(now)) {
                 float cx = position(now, start, end);
-                track.setColor(palette.rangeMarker == 0xFFFFFFFF ? 0xFF0A0A0B : 0xFFFFFFFF);
+                track.setColor(0xFF14305F);
                 canvas.drawCircle(cx, y, 5 * density, track);
-                track.setColor(palette.rangeMarker);
+                track.setColor(0xFFFFFFFF);
                 canvas.drawCircle(cx, y, 3.5f * density, track);
             }
         }
