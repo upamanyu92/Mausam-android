@@ -4,11 +4,22 @@ plugins {
 android {
     namespace 'com.fiveskies.weather'
     compileSdk 35
+    // One fixed debug key shared by every CI build, so each release installs over the previous one.
+    // It is public on purpose and only for debug builds; Play uploads use a separate private upload key.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
     defaultConfig {
         applicationId 'com.fiveskies.weather.glass'
         minSdk 26
         targetSdk 35
-        versionCode 18
+        // Rises with every CI run so each build is a valid update of the last one.
+        versionCode 18 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '0')
         versionName '2.7'
     }
     compileOptions {
