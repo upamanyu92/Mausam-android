@@ -21,6 +21,8 @@ final class ProviderReadings {
         double pm = Double.NaN, rate = Double.NaN, speed = Double.NaN, temperature = Double.NaN;
         String condition = "", wind = "";
         double precipChance = Double.NaN;
+        double humidity = Double.NaN, pressure = Double.NaN, feels = Double.NaN, dew = Double.NaN;
+        double visibility = Double.NaN, gust = Double.NaN, uv = Double.NaN;
         Instant precipHour;
         JSONObject hourlyChance = new JSONObject();
 
@@ -38,6 +40,13 @@ final class ProviderReadings {
             if (Double.isFinite(speed)) json.put("speed",speed);
             if (Double.isFinite(rate)) json.put("rate",rate);
             if (Double.isFinite(pm)) json.put("pm",pm);
+            if (Double.isFinite(humidity)) json.put("humidity",humidity);
+            if (Double.isFinite(pressure)) json.put("pressure",pressure);
+            if (Double.isFinite(feels)) json.put("feels",feels);
+            if (Double.isFinite(dew)) json.put("dew",dew);
+            if (Double.isFinite(visibility)) json.put("visibility",visibility);
+            if (Double.isFinite(gust)) json.put("gust",gust);
+            if (Double.isFinite(uv)) json.put("uv",uv);
             if (precipHour != null && Double.isFinite(precipChance)) {
                 json.put("precipHour",precipHour.toString()).put("precipChance",precipChance);
             }
@@ -50,6 +59,13 @@ final class ProviderReadings {
             r.speed=json.optDouble("speed");
             r.rate=json.optDouble("rate");
             r.pm=json.optDouble("pm");
+            r.humidity=json.optDouble("humidity");
+            r.pressure=json.optDouble("pressure");
+            r.feels=json.optDouble("feels");
+            r.dew=json.optDouble("dew");
+            r.visibility=json.optDouble("visibility");
+            r.gust=json.optDouble("gust");
+            r.uv=json.optDouble("uv");
             if (json.has("precipHour")) {
                 r.precipHour=Instant.parse(json.getString("precipHour"));
                 r.precipChance=json.getDouble("precipChance");
@@ -146,6 +162,14 @@ final class ProviderReadings {
         r.temperature=t; r.condition=condition;
         r.speed=optionalNumber(body,"windSpeed:\\{kph:"+NUM);
         r.rate=optionalNumber(body,"mmPerHour:"+NUM);
+        r.humidity=optionalNumber(body,"relativeHumidity:"+NUM);
+        r.pressure=optionalNumber(body,"pressure:\\{inHg:-?[\\d.]+,mb:"+NUM);
+        r.feels=optionalNumber(body,"apparentTemp:\\{c:"+NUM);
+        r.dew=optionalNumber(body,"dewPoint:\\{c:"+NUM);
+        double meters=optionalNumber(body,"visibility:\\{ft:-?[\\d.]+,m:"+NUM);
+        r.visibility=Double.isFinite(meters)?meters/1000:Double.NaN;
+        r.gust=optionalNumber(body,"windGust:\\{kph:"+NUM);
+        r.uv=optionalNumber(body,"uvIndex:"+NUM);
         Matcher wind=Pattern.compile("windDir:\"([NSEW]{1,3})\"").matcher(body);
         if (wind.find()) r.wind=wind.group(1);
         int start = page.indexOf("HOURLY:[{", m.end());

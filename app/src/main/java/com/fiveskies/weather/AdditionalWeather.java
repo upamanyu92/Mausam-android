@@ -16,13 +16,19 @@ import java.util.Locale;
 
 final class AdditionalWeather {
     final double temperature, visibility, windGust, rainChance, uv, precipitation, windSpeed, windBearing;
+    final double humidity, pressure, cloud, feelsLike;
     final String description;
     final int conditionCode;
     final ZonedDateTime forecastTime, observedAt;
 
     private AdditionalWeather(double temperature, String description, int conditionCode, double visibility, double windGust,
                               double rainChance, double uv, ZonedDateTime forecastTime, double precipitation,
-                              double windSpeed, double windBearing, ZonedDateTime observedAt) {
+                              double windSpeed, double windBearing, ZonedDateTime observedAt,
+                              double humidity, double pressure, double cloud, double feelsLike) {
+        this.humidity = humidity;
+        this.pressure = pressure;
+        this.cloud = cloud;
+        this.feelsLike = feelsLike;
         this.precipitation = precipitation;
         this.windSpeed = windSpeed;
         this.windBearing = windBearing;
@@ -87,7 +93,9 @@ final class AdditionalWeather {
                 slot.optDouble("chanceofrain"), current.optDouble("uvIndex"),
                 date.atTime(LocalTime.ofSecondOfDay(slotMinutes * 60L)).atZone(Weather.IST),
                 current.optDouble("precipMM"), current.optDouble("windspeedKmph"),
-                current.optDouble("winddirDegree"), observation(current.optString("observation_time"), now));
+                current.optDouble("winddirDegree"), observation(current.optString("observation_time"), now),
+                current.optDouble("humidity"), current.optDouble("pressure"), current.optDouble("cloudcover"),
+                current.optDouble("FeelsLikeC"));
         }
         throw new IOException("No recent supplemental forecast");
     }

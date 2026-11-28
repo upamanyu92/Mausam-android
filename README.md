@@ -109,3 +109,11 @@ How it works: one background job runs about every 30 minutes and uses your saved
 ## Why temperatures can differ from other apps
 
 Mausam shows the latest real reading it can find (1Weather, then wttr.in) and says which one and when. Where there is none it uses the MET Norway forecast, interpolated to the current minute. Weather apps disagree by a degree or two because they use different stations or models, measure at different times and round differently. Within Mausam the hourly strip starts from the latest reading and eases back to the MET forecast over eight hours, and today's high and low always include the current temperature, so one screen does not show two different "now" values.
+
+## Sources compared
+
+Local conditions shows a **Sources compared** table: for each parameter it lines up what every source reported, instead of picking one. The columns are MET Norway (forecast model), wttr.in and 1Weather (live readings), Open-Meteo (an independent model, including CAMS air quality) and Plume Labs (air quality). Parameters are temperature, feels like, humidity, dew point, wind, gusts, wind direction, pressure, cloud cover, rain now, rain chance, UV, visibility and air quality. A value that is the odd one out of three or more sources is shown in amber, and a line at the top says how many readings agree. Sources with no recent reading are left as a dash. The sky description and reading time of each source are listed underneath.
+
+Air quality is shown on several scales, because apps use different ones. PM2.5 is compared directly, Open-Meteo reports a US AQI, and values marked ≈ are worked out from PM2.5 to the US AQI (EPA 2024 breakpoints) and the Indian CPCB scale. They are approximations, because the official indices also weigh other pollutants. The headline temperature, wind and rain figures still come from the newest live reading, and the last Open-Meteo reading is kept across restarts.
+
+Weather and air-quality data from [Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Open-Meteo's free service is for non-commercial use, so a commercial release needs one of its paid plans.

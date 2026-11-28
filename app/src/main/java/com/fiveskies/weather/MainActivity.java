@@ -91,7 +91,9 @@ public final class MainActivity extends Activity {
         Weather.City city;
         Weather forecast;
         AdditionalWeather extra;
-        Future<?> request, extraRequest, newsRequest;
+        OpenMeteo meteo;
+        Future<?> request, extraRequest, newsRequest, meteoRequest;
+        long meteoAttempt;
         long newsAttempt, briefAttempt, briefAt;
         String briefText, briefFingerprint;
         boolean newsError;
@@ -172,6 +174,11 @@ public final class MainActivity extends Activity {
                     state.attempted = Math.min(System.currentTimeMillis(),entry.optLong("fetched"));
                     cities.get(i).sources.put(link,state);
                 } catch (Exception ignored) { prefs.edit().remove(reportKey(i,link)).apply(); }
+            }
+            String savedMeteo = prefs.getString("om_" + i, null);
+            if (savedMeteo != null) {
+                try { cities.get(i).meteo = OpenMeteo.fromJson(new JSONObject(savedMeteo)); }
+                catch (Exception ignored) { prefs.edit().remove("om_" + i).apply(); }
             }
             String cached = prefs.getString("met_forecast_" + i, null);
             if (cached == null) continue;
@@ -375,12 +382,14 @@ public final class MainActivity extends Activity {
         if (manual && hasLocationPermission()) findCurrentLocation(false);
         refreshSlot(CURRENT_LOCATION);
         loadExtra(CURRENT_LOCATION);
+        loadMeteo(CURRENT_LOCATION);
         loadReports(CURRENT_LOCATION, manual);
         lastAttempt = System.currentTimeMillis();
         for (int i = 0; i < cities.size(); i++) {
             if (i == CURRENT_LOCATION) continue;
             refreshSlot(i);
             loadExtra(i);
+            loadMeteo(i);
             loadReports(i, manual);
         }
         loadAlerts();
@@ -463,6 +472,11 @@ public final class MainActivity extends Activity {
         cities.get(index).extraRequest = null;
         cities.get(index).extraAttempt = 0;
         cities.get(index).extra = null;
+        if (cities.get(index).meteoRequest != null) cities.get(index).meteoRequest.cancel(true);
+        cities.get(index).meteoRequest = null;
+        cities.get(index).meteoAttempt = 0;
+        cities.get(index).meteo = null;
+        editor.remove("om_" + index);
         for (Link link : Link.values()) editor.remove(reportKey(index,link));
         cities.get(index).sources.clear();
         if (panel.slot == index) panel.close();
@@ -485,6 +499,7 @@ public final class MainActivity extends Activity {
             .remove("met_refresh_" + index).apply();
         refreshSlot(index);
         loadExtra(index);
+        loadMeteo(index);
         loadReports(index, false);
         render(true);
     }
@@ -580,6 +595,38 @@ public final class MainActivity extends Activity {
                 if (isDestroyed() || isFinishing() || cities.get(index).city != city) return;
                 cities.get(index).extraRequest = null;
                 if (data != null) cities.get(index).extra = data;
+                ui.removeCallbacks(paintReports);
+                ui.postDelayed(paintReports, 180);
+            });
+        });
+    }
+
+    /** Open-Meteo is an independent model source, shown beside the others for comparison. The last reading is kept. */
+    private void loadMeteo(int index) {
+        if (lowData) return;
+        CitySlot slot = cities.get(index);
+        Weather.City city = slot.city;
+        long now = System.currentTimeMillis();
+        long wait = slot.meteo == null ? 3 * 60_000L : 10 * 60_000L;
+        if (city == null || slot.meteoRequest != null || now - slot.meteoAttempt < wait) return;
+        slot.meteoAttempt = now;
+        slot.meteoRequest = supplements.submit(() -> {
+            OpenMeteo result;
+            try {
+                result = OpenMeteo.fetch(city);
+            } catch (Exception error) {
+                android.util.Log.w("Mausam", "Open-Meteo unavailable for " + city.name, error);
+                result = null;
+            }
+            OpenMeteo data = result;
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing() || cities.get(index).city != city) return;
+                cities.get(index).meteoRequest = null;
+                if (data != null) {
+                    cities.get(index).meteo = data;
+                    try { prefs.edit().putString("om_" + index, data.toJson(System.currentTimeMillis()).toString()).apply(); }
+                    catch (JSONException ignored) { }
+                }
                 ui.removeCallbacks(paintReports);
                 ui.postDelayed(paintReports, 180);
             });
@@ -905,6 +952,9 @@ public final class MainActivity extends Activity {
         Reading radar = reading(index, Link.RAINVIEWER);
         dashboardPair(card, "Air quality", air == null ? "—" : air.title, "Plume Labs · " + reportStatus(index,Link.PLUME),
             "City radar", radar == null ? "—" : radar.title, "RainViewer · " + reportStatus(index,Link.RAINVIEWER));
+        SourceTable.Table comparison = SourceTable.build(weather, supplemental, one, cities.get(index).meteo, air,
+            System.currentTimeMillis());
+        if (!comparison.empty()) sourceComparison(card, comparison);
         // Extended forecast is part of Local conditions and always visible.
         if (weather != null) {
             metrics(card, weather);
@@ -914,6 +964,75 @@ public final class MainActivity extends Activity {
         if(!lowData)providerSection(card, city, index);
         else add(card,label("Low-data mode · provider downloads and weather animation paused",12,MUTED,false),8);
         return card;
+    }
+
+    /** Every source's own reading side by side, so nothing is hidden behind one chosen value. */
+    private void sourceComparison(LinearLayout parent, SourceTable.Table table) {
+        LinearLayout panel = column();
+        panel.setPadding(dp(10), dp(12), dp(10), dp(10));
+        raise(panel, FROST, 18, 2);
+        TextView heading = label("Sources compared", 17, TEXT, true);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        add(panel, heading, 0);
+        add(panel, label(table.summary(), 11, MUTED, false), 4);
+
+        int labelWidth = dp(96);
+        LinearLayout header = row();
+        header.addView(new View(this), labelWidth, 1);
+        for (String name : SourceTable.COLUMNS) {
+            TextView column = label(name, 10, CYAN, true);
+            column.setGravity(Gravity.CENTER);
+            header.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        add(panel, header, 10);
+
+        for (SourceTable.Row rowData : table.rows) {
+            divider(panel);
+            LinearLayout line = row();
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setMinimumHeight(dp(34));
+            TextView name = label(rowData.label, 11, MUTED, false);
+            line.addView(name, new LinearLayout.LayoutParams(labelWidth, -2));
+            StringBuilder spoken = new StringBuilder(rowData.label);
+            for (int i = 0; i < SourceTable.COLUMNS.length; i++) {
+                String text = rowData.cell(i);
+                boolean missing = text.equals("—");
+                TextView cell = label(text, 12, missing ? MUTED : rowData.odd[i] ? AMBER : TEXT, !missing);
+                cell.setGravity(Gravity.CENTER);
+                if (missing) cell.setAlpha(.45f);
+                line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+                if (!missing) spoken.append(", ").append(SourceTable.NAMES[i]).append(' ').append(text)
+                    .append(rowData.odd[i] ? " (differs from the others)" : "");
+            }
+            line.setContentDescription(spoken.toString());
+            line.setFocusable(true);
+            add(panel, line, 0);
+        }
+
+        StringBuilder sky = new StringBuilder();
+        StringBuilder times = new StringBuilder();
+        for (int i = 0; i < SourceTable.COLUMNS.length; i++) {
+            if (table.sky[i] != null && !table.sky[i].isEmpty()) {
+                if (sky.length() > 0) sky.append(" · ");
+                sky.append(SourceTable.COLUMNS[i]).append(' ').append(table.sky[i]);
+            }
+            if (table.times[i] != null) {
+                String t = table.times[i];
+                if (t.contains("T")) t = t.substring(t.indexOf('T') + 1);
+                if (times.length() > 0) times.append(" · ");
+                times.append(SourceTable.COLUMNS[i]).append(' ').append(t.length() > 5 ? t.substring(0, 5) : t);
+            }
+        }
+        if (sky.length() > 0) add(panel, label("Sky: " + sky, 11, TEXT, false), 10);
+        if (times.length() > 0) add(panel, label("Reading times (IST): " + times, 10, MUTED, false), 6);
+        add(panel, label("MET = MET Norway, wttr = wttr.in, 1W = 1Weather, OM = Open-Meteo, Plume = Plume Labs. "
+            + "≈ is worked out from PM2.5, so scales can be compared. Wind and pressure are sea-level and 10 m values.", 10, MUTED, false), 6);
+        TextView credit = label("Open-Meteo.com weather and air-quality data, CC BY 4.0  ↗", 10, CYAN, false);
+        action(credit, "Open Open-Meteo, opens in browser", () -> openLink(OpenMeteo.ATTRIBUTION));
+        credit.setMinHeight(dp(40));
+        credit.setGravity(Gravity.CENTER_VERTICAL);
+        add(panel, credit, 2);
+        add(parent, panel, 12);
     }
 
     private void weatherBriefSection(LinearLayout card, int index, Weather.City city, WeatherBrief.Snapshot snapshot) {
