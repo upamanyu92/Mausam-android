@@ -17,10 +17,15 @@ public final class WeatherWatches extends JobService {
     static void schedule(Context c) {
         JobScheduler jobs=c.getSystemService(JobScheduler.class);
         if(rules(c).getAll().isEmpty() && new AlertSettings(c).count()==0){ jobs.cancel(317);return; }
-        JobInfo pending=jobs.getPendingJob(317);
-        if(pending==null || pending.getIntervalMillis()!=PERIOD)
-            jobs.schedule(new JobInfo.Builder(317,new ComponentName(c,WeatherWatches.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).setPersisted(true).build());
+        try {
+            JobInfo pending=jobs.getPendingJob(317);
+            if(pending==null || pending.getIntervalMillis()!=PERIOD)
+                jobs.schedule(new JobInfo.Builder(317,new ComponentName(c,WeatherWatches.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).setPersisted(true).build());
+        } catch(RuntimeException e) {
+            // Scheduling must never take the app down; alerts simply wait until the next launch.
+            android.util.Log.w("Mausam","Could not schedule the background check",e);
+        }
     }
     static boolean daily(long t,int start,int end) {
         int h=Instant.ofEpochMilli(t).atZone(Weather.IST).getHour();
