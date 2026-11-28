@@ -89,3 +89,19 @@ Pushing a `release/*` branch also installs the debug APK on an Android emulator 
 Every commit pushed to `main` builds the debug APK in GitHub Actions and publishes it as its own release, tagged `v<versionName>-build.<run number>` (for example `v2.7-build.35`), with the commit message as the release notes. The newest one is marked **Latest**. Put `[skip release]` in a commit message to build without publishing.
 
 All builds are signed with the debug key in `app/debug.keystore`, so each release installs over the previous one without uninstalling. The key is public and only for debug builds. Google Play uploads need a separate private upload key. `versionCode` rises with the CI run number. Releases are not pruned automatically, and each one holds a roughly 21 MB APK, so delete old ones from the Releases page when you no longer need them.
+
+## Notifications
+
+Open **Notifications** on the dashboard (or from the sun button) and switch on only what you want. Nothing is sent until you do, and **Recommended** turns on a sensible starter set.
+
+| Group | You can subscribe to |
+| --- | --- |
+| Safety and severe weather | Official NDMA and IMD alerts, thunderstorm within 3 hours, strong wind, fog |
+| Rain and travel | Rain starting soon, rain easing, weekday commute weather (morning and evening windows) |
+| Daily briefs | Morning brief, tomorrow heads-up (only when notably different), Friday weekend outlook |
+| Health and air | Air quality (Plume AQI), high UV, heat, cold and frost, muggy night |
+| Little extras | Golden hour before sunset |
+
+Each subscription has its own options, such as the time of day, the wind speed, the AQI level or the temperature that triggers it. Under **Delivery** you choose which saved cities to hear about, quiet hours and a daily limit. Official alerts and imminent thunderstorms ignore quiet hours and the limit. **Send a test notification** checks that permission and channels work. Each group is also its own Android notification channel, so it can be muted from Android settings.
+
+How it works: one background job runs about every 30 minutes and uses your saved cities only. It never uses your current location. It reuses cached MET Norway forecasts until they expire, so it stays light on data and battery. Every alert fires once per event, so a rain warning is not repeated at each check, and briefs for several cities arrive as one notification. Rain timing is hourly, taken from the MET Norway forecast, so an alert says "in about 40 min" or "around 6:00 PM", not to the minute. Pollen is not offered because no pollen data source is connected.

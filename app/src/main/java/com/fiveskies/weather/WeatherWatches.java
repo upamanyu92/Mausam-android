@@ -12,12 +12,15 @@ public final class WeatherWatches extends JobService {
     static final String STORE="weather_watches", CHANNEL="personal_weather";
     static final String[] METRICS={"Rain (mm in one hour)","Wind (km/h)","Plume AQI (observed)"};
     static SharedPreferences rules(Context c) { return c.getSharedPreferences(STORE,Context.MODE_PRIVATE); }
+    static final long PERIOD=30*60_000L;
+    /** One background job serves both personal watches and notification subscriptions. */
     static void schedule(Context c) {
         JobScheduler jobs=c.getSystemService(JobScheduler.class);
-        if(rules(c).getAll().isEmpty()){ jobs.cancel(317);return; }
-        if(jobs.getPendingJob(317)==null)
+        if(rules(c).getAll().isEmpty() && new AlertSettings(c).count()==0){ jobs.cancel(317);return; }
+        JobInfo pending=jobs.getPendingJob(317);
+        if(pending==null || pending.getIntervalMillis()!=PERIOD)
             jobs.schedule(new JobInfo.Builder(317,new ComponentName(c,WeatherWatches.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(60*60_000L).setPersisted(true).build());
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).setPersisted(true).build());
     }
     static boolean daily(long t,int start,int end) {
         int h=Instant.ofEpochMilli(t).atZone(Weather.IST).getHour();
@@ -85,6 +88,9 @@ public final class WeatherWatches extends JobService {
                     String m=match(r,forecasts.get(key),readings.get(key),now);
                     if(!Thread.currentThread().isInterrupted()) notifyMatch(this,entry.getKey(),r,m);
                 } catch(Exception ignored) { /* Other cities can still be checked. */ }
+            }
+            if(!Thread.currentThread().isInterrupted()) {
+                try { AlertEngine.run(this); } catch(Exception ignored) { /* Subscriptions are retried at the next check. */ }
             }
             if(!Thread.currentThread().isInterrupted()) jobFinished(params,false);
         },"mausam-watches");

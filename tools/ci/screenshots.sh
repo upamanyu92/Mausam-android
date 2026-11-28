@@ -214,6 +214,52 @@ record_demo() {
 }
 record_demo
 
+# Notification subscriptions: open the screen, send a test, then force the background job.
+alerts_demo() {
+  log "== alerts demo =="
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+  adb shell am force-stop "$PKG"
+  setpref sky_preview string ""
+  {
+    echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+    echo "<map>"
+    for id in official severe wind fog rain_start rain_stop commute morning evening weekend aqi uv heat cold humidity golden; do
+      echo "  <boolean name=\"on_$id\" value=\"true\" />"
+    done
+    # Permissive thresholds so something is likely to be due, no quiet hours, generous daily limit.
+    for key in p_rain_start_0 p_wind_0 p_aqi_0 p_uv_0 p_heat_0 p_cold_0 p_humidity_0; do echo "  <int name=\"$key\" value=\"0\" />"; done
+    echo "  <int name=\"quiet_start\" value=\"0\" />"
+    echo "  <int name=\"quiet_end\" value=\"0\" />"
+    echo "  <int name=\"daily_limit\" value=\"15\" />"
+    echo "</map>"
+  } > /tmp/alert_subs.xml
+  adb push /tmp/alert_subs.xml /data/local/tmp/alert_subs.xml >/dev/null
+  adb shell chmod 644 /data/local/tmp/alert_subs.xml
+  adb shell run-as "$PKG" cp /data/local/tmp/alert_subs.xml shared_prefs/alert_subs.xml
+  launch 16
+  adb shell input keyevent KEYCODE_BACK; sleep 3
+  tap_desc "Choose which weather notifications to receive" && sleep 3
+  shoot "alerts-1-settings"
+  adb shell input swipe 540 1700 540 700 500; sleep 2; shoot "alerts-2-settings-more"
+  adb shell input swipe 540 1700 540 700 500; sleep 2; shoot "alerts-3-settings-health"
+  adb shell input swipe 540 700 540 1900 500; adb shell input swipe 540 700 540 1900 500; adb shell input swipe 540 700 540 1900 500; sleep 1
+  tap_desc "Send a test notification" && sleep 3
+  adb shell cmd statusbar expand-notifications; sleep 3
+  shoot "alerts-4-test-notification"
+  adb shell cmd statusbar collapse; sleep 1
+  adb shell cmd jobscheduler run -f "$PKG" 317 >/dev/null 2>&1
+  log "forced the background job"
+  sleep 50
+  adb logcat -d -s Mausam:I | grep 'Alerts checked' | tail -3 | while read -r line; do log "job: $line"; done
+  adb shell dumpsys notification --noredact | grep -E "pkg=$PKG|android.title=|android.text=" | tr -d '\r' > "$OUT/alerts-dump.txt"
+  log "notifications posted by the app: $(grep -c "pkg=$PKG" "$OUT/alerts-dump.txt")"
+  adb shell cmd statusbar expand-notifications; sleep 3
+  shoot "alerts-5-notification-shade"
+  adb shell cmd statusbar collapse
+  publish "$OUT/alerts-dump.txt" "$OUT/progress.log"
+}
+alerts_demo
+
 publish_diag
 log "done"
 ls -l "$OUT"

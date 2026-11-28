@@ -100,7 +100,7 @@ final class Weather {
         sunset = sunTime(sun, "sunset", today);
         JSONArray times = new JSONArray(), temperatures = new JSONArray(), codes = new JSONArray();
         JSONArray daylight = new JSONArray(), rain = new JSONArray();
-        JSONArray wind = new JSONArray(), bearing = new JSONArray();
+        JSONArray wind = new JSONArray(), bearing = new JSONArray(), humidity = new JSONArray();
         Map<LocalDate, Day> days = new LinkedHashMap<>();
         int active = 0;
         for (int i = 0; i < series.length(); i++) {
@@ -122,6 +122,7 @@ final class Weather {
             rain.put(jsonNumber(periodNumber(oneHour, "precipitation_amount")));
             wind.put(jsonNumber(details.optDouble("wind_speed") * 3.6));
             bearing.put(jsonNumber(details.optDouble("wind_from_direction")));
+            humidity.put(jsonNumber(details.optDouble("relative_humidity")));
 
             LocalDate date = local.toLocalDate();
             Day day = days.get(date);
@@ -140,7 +141,7 @@ final class Weather {
         current.getDouble("air_temperature");
         hourly = new JSONObject().put("time", times).put("temperature", temperatures)
             .put("code", codes).put("daylight", daylight).put("rain", rain)
-            .put("wind", wind).put("bearing", bearing);
+            .put("wind", wind).put("bearing", bearing).put("humidity", humidity);
         LocalDate forecastDay = Instant.parse(series.getJSONObject(active).getString("time"))
             .atZone(IST).toLocalDate();
         daily = dailyForecast(days, forecastDay.isBefore(today) && !days.containsKey(today) ? forecastDay : today);

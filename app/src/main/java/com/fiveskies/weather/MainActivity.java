@@ -130,6 +130,7 @@ public final class MainActivity extends Activity {
         prefs=getSharedPreferences("weather",MODE_PRIVATE);
         appearance=prefs.getInt("appearance",0);
         readSkyPreview();
+        WeatherWatches.schedule(this);
         language=prefs.getString("brief_language","en");lowData=prefs.getBoolean("low_data",false);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
@@ -355,6 +356,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if(code==302){if(results.length==0 || results[0]!=0)message("Allow notifications in Android settings to receive alerts.");return;}
         if(code==301){if(results.length==0 || results[0]!=0)message("Watch saved. Enable notifications in Android settings to receive it.");return;}
         if (code != LOCATION_PERMISSION) return;
         if (hasLocationPermission()) {
@@ -707,6 +709,10 @@ public final class MainActivity extends Activity {
             action(location, locationStatus, () -> findCurrentLocation(true));
             add(content, location, 10);
         }
+        int subscribed = new AlertSettings(this).count();
+        TextView notifications = button("Notifications · " + (subscribed == 0 ? "off" : subscribed + " on"), FROST, TEXT);
+        action(notifications, "Choose which weather notifications to receive", this::notificationSettings);
+        add(content, notifications, 10);
         if (cityCount() > 0 || cities.get(CURRENT_LOCATION).city != null) nationalWarnings(content);
         else add(content, label("Add an Indian city to see its forecast.", 15, MUTED, false), 12);
         for (int i = 0; i < cities.size(); i++) {
@@ -1889,12 +1895,160 @@ public final class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         if (root != null) root.setBackground(new SkyBackdrop(sky));
     }
+    // ---- Notification subscriptions -------------------------------------------------------------
+
+    private static final String[] QUIET_LABELS = {"Off", "9 PM – 7 AM", "10 PM – 6 AM", "11 PM – 7 AM", "12 AM – 6 AM"};
+    private static final int[][] QUIET_HOURS = {{0, 0}, {21, 7}, {22, 6}, {23, 7}, {0, 6}};
+
+    private void notificationSettings() {
+        AlertSettings settings = new AlertSettings(this);
+        AlertEngine.channels(this);
+        LinearLayout body = column();
+        body.setPadding(dp(20), dp(4), dp(20), dp(8));
+        Runnable[] again = new Runnable[1];
+        again[0] = () -> fillNotificationSettings(body, settings, again[0]);
+        again[0].run();
+        AlertDialog dialog = dialog().setTitle("Notifications").setView(wrapped(body))
+            .setPositiveButton("Done", null).create();
+        dialog.setOnDismissListener(d -> { WeatherWatches.schedule(this); render(true); });
+        showPopDialog(dialog);
+    }
+
+    private void fillNotificationSettings(LinearLayout body, AlertSettings st, Runnable again) {
+        body.removeAllViews();
+        int on = st.count();
+        add(body, label(on == 0 ? "Choose what you want to hear about. Nothing is sent until you turn something on."
+            : on + " on. Mausam checks about every 30 minutes in the background, for your saved cities.", 13, MUTED, false), 4);
+
+        LinearLayout quick = row();
+        TextView recommended = button("Recommended", ACTIVE, INK);
+        action(recommended, "Turn on the recommended notifications", () -> {
+            st.recommended(); requestNotificationPermission(); WeatherWatches.schedule(this); again.run();
+        });
+        TextView off = button("Turn all off", FROST, TEXT);
+        action(off, "Turn all notifications off", () -> { st.allOff(); WeatherWatches.schedule(this); again.run(); });
+        quick.addView(recommended);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
+        gap.leftMargin = dp(8);
+        quick.addView(off, gap);
+        add(body, quick, 12);
+
+        add(body, eyebrow("Delivery", ACCENT), 18);
+        List<Weather.City> saved = st.savedCities();
+        int included = st.selectedCities().size();
+        TextView cityScope = button("Cities · " + (saved.isEmpty() ? "none saved"
+            : included == saved.size() ? "all " + saved.size() : included + " of " + saved.size()), FROST, TEXT);
+        action(cityScope, "Choose which saved cities to be notified about", () -> chooseAlertCities(st, again));
+        add(body, cityScope, 8);
+        int quietIndex = 0;
+        for (int i = 0; i < QUIET_HOURS.length; i++) {
+            if (QUIET_HOURS[i][0] == st.quietStart() && QUIET_HOURS[i][1] == st.quietEnd()) quietIndex = i;
+        }
+        TextView quiet = button("Quiet hours · " + QUIET_LABELS[quietIndex], FROST, TEXT);
+        action(quiet, "Set quiet hours. Official alerts and imminent thunderstorms are still delivered.", () ->
+            dialog().setTitle("Quiet hours").setMessage("Official alerts and thunderstorm warnings still come through.")
+                .setItems(QUIET_LABELS, (d, i) -> { st.setQuiet(QUIET_HOURS[i][0], QUIET_HOURS[i][1]); again.run(); }).show());
+        add(body, quiet, 8);
+        TextView limit = button("Daily limit · " + st.dailyLimit() + " notifications", FROST, TEXT);
+        String[] limits = new String[AlertSettings.DAILY_LIMITS.length];
+        for (int i = 0; i < limits.length; i++) limits[i] = AlertSettings.DAILY_LIMITS[i] + " a day";
+        action(limit, "Set the daily limit. Official alerts and imminent thunderstorms do not count.", () ->
+            dialog().setTitle("Daily limit").setMessage("Official alerts and thunderstorm warnings never count against it.")
+                .setItems(limits, (d, i) -> { st.setDailyLimit(AlertSettings.DAILY_LIMITS[i]); again.run(); }).show());
+        add(body, limit, 8);
+        TextView test = button("Send a test notification", FROST, CYAN);
+        action(test, "Send a test notification", () -> {
+            requestNotificationPermission();
+            message(AlertEngine.sendTest(this) ? "Test notification sent." : "Notifications are blocked. Allow them in Android settings.");
+        });
+        add(body, test, 8);
+
+        AlertKind.Category current = null;
+        for (AlertKind kind : AlertKind.values()) {
+            if (kind.category != current) {
+                current = kind.category;
+                add(body, eyebrow(current.title, ACCENT), 22);
+            }
+            alertRow(body, kind, st, again);
+        }
+        add(body, label("Pollen is not included because no pollen data source is connected.", 11, MUTED, false), 20);
+    }
+
+    private void alertRow(LinearLayout parent, AlertKind kind, AlertSettings st, Runnable again) {
+        LinearLayout row = row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout copy = column();
+        copy.addView(label(kind.title, 15, TEXT, true));
+        add(copy, label(kind.hint, 12, MUTED, false), 2);
+        row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.Switch toggle = new android.widget.Switch(this);
+        toggle.setChecked(st.on(kind));
+        toggle.setContentDescription(kind.title);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        toggle.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, 0xFFE9F0FB}));
+        toggle.setTrackTintList(new ColorStateList(states, new int[]{0xFF34C759, 0x59FFFFFF}));
+        toggle.setOnCheckedChangeListener((view, checked) -> {
+            st.setOn(kind, checked);
+            if (checked) requestNotificationPermission();
+            WeatherWatches.schedule(this);
+            again.run();
+        });
+        LinearLayout.LayoutParams toggleSize = new LinearLayout.LayoutParams(-2, -2);
+        toggleSize.leftMargin = dp(12);
+        row.addView(toggle, toggleSize);
+        add(parent, row, 14);
+        if (!st.on(kind)) return;
+        LinearLayout options = row();
+        for (int p = 0; p < kind.params.length; p++) {
+            AlertKind.Param param = kind.params[p];
+            int index = p;
+            TextView choice = button(param.label + " · " + param.options[st.index(kind, p)], FROST, CYAN);
+            choice.setTextSize(12);
+            choice.setMinHeight(dp(40));
+            action(choice, kind.title + ": " + param.label, () ->
+                dialog().setTitle(param.label).setSingleChoiceItems(param.options, st.index(kind, index), (d, i) -> {
+                    st.setIndex(kind, index, i);
+                    d.dismiss();
+                    again.run();
+                }).show());
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, -2);
+            if (p > 0) size.leftMargin = dp(8);
+            options.addView(choice, size);
+        }
+        add(parent, horizontal(options), 8);
+    }
+
+    private void chooseAlertCities(AlertSettings st, Runnable again) {
+        List<Weather.City> saved = st.savedCities();
+        if (saved.isEmpty()) { message("Add a city first. Notifications use your saved cities."); return; }
+        java.util.Set<String> excluded = st.excluded();
+        String[] names = new String[saved.size()];
+        boolean[] checked = new boolean[saved.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = saved.get(i).name + ", " + saved.get(i).region;
+            checked[i] = !excluded.contains(AlertSettings.key(saved.get(i)));
+        }
+        dialog().setTitle("Notify me about").setMultiChoiceItems(names, checked, (d, i, on) -> {
+            if (on) excluded.remove(AlertSettings.key(saved.get(i))); else excluded.add(AlertSettings.key(saved.get(i)));
+            st.setExcluded(excluded);
+        }).setPositiveButton("Done", (d, w) -> again.run()).show();
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 302);
+        }
+    }
+
     private void settings() {
-        String[] modes={"Follow conditions","Day sky","Night sky","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language};
+        int subscribed=new AlertSettings(this).count();
+        String[] modes={"Follow conditions","Day sky","Night sky","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language,
+            "Notifications · "+(subscribed==0?"off":subscribed+" on")};
         dialog().setTitle("Appearance & data").setItems(modes,(d,i)->{
             if(i<3){prefs.edit().putInt("appearance",i).apply();recreate();}
             else if(i==3){lowData=!lowData;prefs.edit().putBoolean("low_data",lowData).apply();panel.close();refresh(false);}
-            else chooseLanguage();
+            else if(i==4) chooseLanguage();
+            else notificationSettings();
         }).show();
     }
     private void chooseLanguage() {
