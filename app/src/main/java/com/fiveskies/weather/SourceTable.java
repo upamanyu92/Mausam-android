@@ -89,6 +89,11 @@ final class SourceTable {
 
         boolean empty() { return rows.isEmpty(); }
 
+        Row row(String label) {
+            for (Row row : rows) if (row.label.equals(label)) return row;
+            return null;
+        }
+
         String summary() {
             if (comparable == 0) return "Only one source has reported so far.";
             return "Sources agree on " + agreeing + " of " + comparable + " readings. Amber marks the odd one out.";

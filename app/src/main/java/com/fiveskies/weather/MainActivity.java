@@ -896,6 +896,20 @@ public final class MainActivity extends Activity {
             temperature = one.temperature;
             readingTime = one.caption() + " · 1Weather";
         }
+        // With three or more sources reporting, the headline is their median, so one stale or distant
+        // reading cannot pull it away from the others. The table below still shows every source.
+        SourceTable.Table comparison = SourceTable.build(weather, supplemental, one, cities.get(index).meteo, air,
+            System.currentTimeMillis());
+        SourceTable.Row temperatureRow = comparison.row("Temperature °C");
+        boolean consensus = temperatureRow != null && temperatureRow.count() >= 3;
+        if (consensus) {
+            temperature = temperatureRow.reference();
+            StringBuilder odd = new StringBuilder();
+            for (int i = 0; i < SourceTable.NAMES.length; i++) {
+                if (temperatureRow.odd[i]) odd.append(odd.length() > 0 ? ", " : "").append(SourceTable.NAMES[i]);
+            }
+            readingTime = "Median of " + temperatureRow.count() + " sources" + (odd.length() > 0 ? " · " + odd + " differs" : "");
+        }
         String prediction;
         String predictionTime;
         if (recentOne && one.precipHour != null && Double.isFinite(one.precipChance)
@@ -909,7 +923,7 @@ public final class MainActivity extends Activity {
             prediction = value(expected, 1, " mm");
             predictionTime = Double.isFinite(expected) ? "1-hour forecast · MET Norway" : "Forecast unavailable";
         }
-        boolean observation = useOne || current && Double.isFinite(supplemental.temperature);
+        boolean observation = consensus || useOne || current && Double.isFinite(supplemental.temperature);
         boolean forecastUsable = weather != null && !weather.expired() && !cities.get(index).error;
         String wind = value(speed, 0, " km/h") + (Double.isFinite(bearing) ? " " + direction(bearing) : "");
         boolean observedWind = useOne && Double.isFinite(one.speed) || hasWind;
@@ -952,8 +966,6 @@ public final class MainActivity extends Activity {
         Reading radar = reading(index, Link.RAINVIEWER);
         dashboardPair(card, "Air quality", air == null ? "—" : air.title, "Plume Labs · " + reportStatus(index,Link.PLUME),
             "City radar", radar == null ? "—" : radar.title, "RainViewer · " + reportStatus(index,Link.RAINVIEWER));
-        SourceTable.Table comparison = SourceTable.build(weather, supplemental, one, cities.get(index).meteo, air,
-            System.currentTimeMillis());
         if (!comparison.empty()) sourceComparison(card, comparison);
         // Extended forecast is part of Local conditions and always visible.
         if (weather != null) {
