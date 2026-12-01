@@ -33,6 +33,93 @@ jobs:
           name: mausam-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
+      # ---- Release signing (Google Play upload key) -------------------------------------------------
+      # Uses the repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
+      # ANDROID_KEY_PASSWORD. Without them (for example on pull requests from forks) this part is skipped.
+      - name: Prepare release keystore
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set +e
+          echo "available=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "problem=the signing secrets are not all set" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          KEYSTORE="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE" 2>/dev/null
+          if [ ! -s "$KEYSTORE" ]; then
+            echo "problem=ANDROID_KEYSTORE_BASE64 is not valid base64" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Passwords go through the environment, never the command line.
+          if ! keytool -list -keystore "$KEYSTORE" -storepass:env KEYSTORE_PASSWORD > /dev/null 2>&1; then
+            echo "problem=the keystore could not be opened: it is damaged, or ANDROID_KEYSTORE_PASSWORD is wrong" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! keytool -list -keystore "$KEYSTORE" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "problem=ANDROID_KEY_ALIAS was not found in the keystore" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "path=$KEYSTORE" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release bundle and APK
+        id: release_build
+        if: steps.signing.outputs.available == 'true'
+        continue-on-error: true
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle :app:bundleRelease :app:assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/release-build.log"
+
+      - name: Verify release signature
+        id: verify
+        if: steps.release_build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$AAB" && test -s "$APK"
+          jarsigner -verify "$AAB" | grep -q 'jar verified'
+          AAB_SHA=$(keytool -printcert -jarfile "$AAB" | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          APK_SHA=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | sed 's/.*: *//' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')
+          test -n "$AAB_SHA"
+          echo "fingerprint=$AAB_SHA" >> "$GITHUB_OUTPUT"
+          # The bundle and the APK must be signed by the same key.
+          test "$AAB_SHA" = "$APK_SHA"
+
+      - name: Summarise release signing
+        id: summary
+        if: always()
+        env:
+          SIGNING_OK: ${{ steps.signing.outputs.available }}
+          SIGNING_PROBLEM: ${{ steps.signing.outputs.problem }}
+          BUILD_OUTCOME: ${{ steps.release_build.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          FINGERPRINT: ${{ steps.verify.outputs.fingerprint }}
+        run: |
+          if [ "$SIGNING_OK" != "true" ]; then
+            TEXT="Release signing: skipped, $SIGNING_PROBLEM."
+          elif [ "$BUILD_OUTCOME" != "success" ]; then
+            LOG="$RUNNER_TEMP/release-build.log"; WHY="see the workflow log"
+            if grep -q 'Cannot recover key\|Failed to read key' "$LOG" 2>/dev/null; then WHY="ANDROID_KEY_PASSWORD is wrong for that alias"
+            elif grep -qi 'lint' "$LOG" 2>/dev/null && grep -qi 'error' "$LOG" 2>/dev/null; then WHY="a lint check failed on the release build"
+            elif grep -qi 'keystore.*password was incorrect' "$LOG" 2>/dev/null; then WHY="ANDROID_KEYSTORE_PASSWORD is wrong"; fi
+            TEXT="Release signing: FAILED, $WHY."
+          elif [ "$VERIFY_OUTCOME" != "success" ]; then
+            TEXT="Release signing: built, but the signature did not verify. The signed files were not published."
+          else
+            TEXT="Release signing: verified. The .aab is for Google Play and the .apk is the same build, signed with the upload key. Certificate SHA-256: $FINGERPRINT"
+          fi
+          echo "$TEXT"
+          printf '%s\n' "$TEXT" > "$RUNNER_TEMP/signing-summary.txt"
+
       # Every commit to main publishes its own release (tag v<versionName>-build.<run number>).
       # Put [skip release] in the commit message to build without publishing.
       - name: Publish release
@@ -40,16 +127,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
         run: |
           NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
           TAG="v${NAME}-build.${GITHUB_RUN_NUMBER}"
           APK="Mausam-${TAG}-debug.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          ASSETS=("$APK")
+          if [ "$VERIFY_OUTCOME" = "success" ]; then
+            cp app/build/outputs/bundle/release/app-release.aab "Mausam-${TAG}-release.aab"
+            cp app/build/outputs/apk/release/app-release.apk "Mausam-${TAG}-release.apk"
+            ASSETS+=("Mausam-${TAG}-release.aab" "Mausam-${TAG}-release.apk")
+          fi
           {
             printf '%s\n\n' "$COMMIT_MESSAGE"
-            printf 'Debug-signed APK built by CI from %s. It uses a fixed debug key, so it installs over the previous build. Built from source, so the AI weather brief uses the offline fallback (no NVIDIA key is included).\n' "$GITHUB_SHA"
+            printf 'Debug-signed APK built by CI from %s. It uses a fixed debug key, so it installs over the previous debug build. The app ships with no keys; the AI brief key is entered on the device.\n\n' "$GITHUB_SHA"
+            cat "$RUNNER_TEMP/signing-summary.txt" 2>/dev/null
           } > notes.md
-          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
+          gh release create "$TAG" "${ASSETS[@]}" --target "$GITHUB_SHA" \
             --title "Mausam ${NAME} build ${GITHUB_RUN_NUMBER}" --notes-file notes.md --latest
 
   # Runs the debug APK on a real Android emulator and captures screenshots of both themes.

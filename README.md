@@ -117,3 +117,18 @@ Local conditions shows a **Sources compared** table: for each parameter it lines
 Air quality is shown on several scales, because apps use different ones. PM2.5 is compared directly, Open-Meteo reports a US AQI, and values marked ≈ are worked out from PM2.5 to the US AQI (EPA 2024 breakpoints) and the Indian CPCB scale. They are approximations, because the official indices also weigh other pollutants. When three or more sources report a temperature, the headline is their median and the line under it names any source that differs, so one stale or distant reading cannot skew it. Otherwise the headline uses the newest live reading. The last Open-Meteo reading is kept across restarts.
 
 Weather and air-quality data from [Open-Meteo.com](https://open-meteo.com/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Open-Meteo's free service is for non-commercial use, so a commercial release needs one of its paid plans.
+
+## Signed release bundle for Google Play
+
+Every commit to `main` also builds a release bundle and a release APK signed with the private upload key, and attaches them to the release beside the debug APK: `Mausam-<tag>-release.aab` (for the Play Console) and `Mausam-<tag>-release.apk` (the same build, signed with the upload key). The signing key never lives in the repository. CI reads four repository secrets:
+
+| Secret | Holds |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the keystore file, base64-encoded |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | the key alias inside the keystore |
+| `ANDROID_KEY_PASSWORD` | the key password (for a PKCS12 keystore this is normally the keystore password) |
+
+CI decodes the keystore to a temporary file, checks that it opens and contains the alias, builds with `gradle :app:bundleRelease :app:assembleRelease`, verifies both signatures and that they come from the same certificate, and states the result and the certificate's SHA-256 fingerprint in the release notes. If a secret is missing or wrong, the release notes say which part failed and the debug APK is still published. Pull requests from forks have no access to the secrets, so they build unsigned. Locally, set `ANDROID_KEYSTORE_PATH` and the three other values as environment variables or Gradle properties to sign a release build.
+
+The release APK is signed with a different key from the debug APKs, so it cannot update a debug install in place: uninstall the debug build first. Google Play with Play App Signing keeps this key as the upload key and re-signs for users. `versionCode` rises with each CI run, which Play requires.

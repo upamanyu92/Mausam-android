@@ -13,6 +13,18 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // The private upload key for Google Play. Nothing secret lives in this repository: CI decodes the keystore
+        // from a secret and passes its path and passwords as environment variables. Without them the release
+        // build is left unsigned instead of failing, so debug builds and pull requests are unaffected.
+        release {
+            def path = System.getenv('ANDROID_KEYSTORE_PATH') ?: project.findProperty('ANDROID_KEYSTORE_PATH')
+            if (path) {
+                storeFile file(path)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: project.findProperty('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: project.findProperty('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: project.findProperty('ANDROID_KEY_PASSWORD')
+            }
+        }
     }
     defaultConfig {
         applicationId 'com.fiveskies.weather.glass'
@@ -21,6 +33,14 @@ android {
         // Rises with every CI run so each build is a valid update of the last one.
         versionCode 18 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '0')
         versionName '2.7'
+    }
+    buildTypes {
+        release {
+            // Signed only when the release keystore was provided (see signingConfigs.release).
+            if (System.getenv('ANDROID_KEYSTORE_PATH') ?: project.findProperty('ANDROID_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
