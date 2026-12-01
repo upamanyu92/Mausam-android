@@ -132,3 +132,12 @@ Every commit to `main` also builds a release bundle and a release APK signed wit
 CI decodes the keystore to a temporary file, checks that it opens and contains the alias, builds with `gradle :app:bundleRelease :app:assembleRelease`, verifies both signatures and that they come from the same certificate, and states the result and the certificate's SHA-256 fingerprint in the release notes. If a secret is missing or wrong, the release notes say which part failed and the debug APK is still published. Pull requests from forks have no access to the secrets, so they build unsigned. Locally, set `ANDROID_KEYSTORE_PATH` and the three other values as environment variables or Gradle properties to sign a release build.
 
 The release APK is signed with a different key from the debug APKs, so it cannot update a debug install in place: uninstall the debug build first. Google Play with Play App Signing keeps this key as the upload key and re-signs for users. `versionCode` rises with each CI run, which Play requires.
+
+## Website and privacy policy
+
+The project website and the privacy policy are static pages in `docs/`, published with GitHub Pages:
+
+- Website: https://upamanyu92.github.io/Mausam-android/
+- Privacy policy: https://upamanyu92.github.io/Mausam-android/privacy.html (use this URL in the Play Console)
+
+Edit `docs/privacy.html` whenever the app's data practices change: a new service the app contacts, a new permission, or new data it stores. Update the "Last updated" date at the top. Changes under `docs/` do not trigger an app build or release.

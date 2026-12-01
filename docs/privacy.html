@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · Mausam</title>
+  <meta name="description" content="The Mausam privacy policy: what the Android weather app stores on your phone, which services it contacts, what it sends them, and the choices you have.">
+  <meta name="theme-color" content="#17409a">
+  <link rel="canonical" href="https://upamanyu92.github.io/Mausam-android/privacy.html">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/icon-192.png" alt="" width="40" height="40">Mausam</a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="./">Home</a></li>
+          <li><a href="https://github.com/upamanyu92/Mausam-android/releases/latest">Download</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <article class="doc">
+      <h1>Privacy policy</h1>
+      <p class="updated">Mausam for Android · Last updated 1 December 2026</p>
+
+      <div class="summary">
+        <strong>In short</strong>
+        <ul>
+          <li>Mausam has no accounts, no ads, no analytics, no crash reporting and no tracking.</li>
+          <li>The developer collects nothing and runs no server that receives your location or your usage. Your saved cities, settings and cached weather stay on your phone.</li>
+          <li>To show weather, the app asks public weather services for data about a city. Those requests carry the city's coordinates or name, and, as with any internet request, your IP address. The services are listed below.</li>
+          <li>Location is optional. It is approximate, used only while the app is open, and never saved.</li>
+          <li>One optional feature, the AI weather brief, is off unless you enter a key. When on, it sends a short summary of the conditions on screen, with no location or personal details.</li>
+        </ul>
+      </div>
+
+      <nav class="toc" aria-label="Contents">
+        <strong>Contents</strong>
+        <ol>
+          <li><a href="#who">Who we are</a></li>
+          <li><a href="#stored">What is stored on your phone</a></li>
+          <li><a href="#permissions">Permissions and why</a></li>
+          <li><a href="#sent">What is sent to other services</a></li>
+          <li><a href="#ai">The optional AI weather brief</a></li>
+          <li><a href="#notnot">What we do not do</a></li>
+          <li><a href="#control">Your choices and deleting data</a></li>
+          <li><a href="#security">Security</a></li>
+          <li><a href="#children">Children</a></li>
+          <li><a href="#rights">Your rights</a></li>
+          <li><a href="#changes">Changes to this policy</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="who">1. Who we are</h2>
+      <p>Mausam is a free weather app for Android, published as <code>com.fiveskies.weather.glass</code> by its independent developer (GitHub: <a href="https://github.com/upamanyu92">upamanyu92</a>). The app's source code is public at <a href="https://github.com/upamanyu92/Mausam-android">github.com/upamanyu92/Mausam-android</a>, so everything described here can be checked.</p>
+
+      <h2 id="stored">2. What is stored on your phone</h2>
+      <p>Mausam keeps the following in the app's private storage on your device. None of it is sent to the developer.</p>
+      <ul>
+        <li><strong>Your saved cities</strong>: name, region and coordinates.</li>
+        <li><strong>Your settings</strong>: temperature unit, sky mode, brief language, low-data mode, and your choices for notifications, quiet hours and daily limit.</li>
+        <li><strong>Cached weather</strong>: the last forecast and readings for each city, so the app can show them offline and compare a new forecast with the last one you saw.</li>
+        <li><strong>Your alerts</strong>: your notification subscriptions, any personal weather watches you create, and a record of which alerts have been sent, so none repeats.</li>
+        <li><strong>Optional keys</strong>: personal API keys you choose to enter for certain weather providers, and the key for the AI weather brief. They are kept in the app's private storage, which other apps cannot read on a normal device. They are not additionally encrypted.</li>
+        <li><strong>A bundled city directory</strong>: an offline list of places in India, so city search needs no internet.</li>
+      </ul>
+      <p>The app's Android backup is switched off, so this data is not copied to Google Drive or another backup.</p>
+      <p>Your <strong>current location</strong> is not in this list because it is never saved. It is held in memory while the app is open and discarded when the app closes.</p>
+
+      <h2 id="permissions">3. Permissions and why</h2>
+      <ul>
+        <li><strong>Approximate location</strong> (optional). Used only while the app is open, to find the nearest place for "Current location". The reading is rounded to about 1 km before use, matched against the offline city directory, and kept in memory only. If you say no, you can still add cities by name. Mausam never reads your location in the background.</li>
+        <li><strong>Notifications</strong> (optional, Android 13 and newer). Only to show the alerts you subscribe to.</li>
+        <li><strong>Internet and network state</strong>. To download weather, and so scheduled checks run only when a connection is available.</li>
+        <li><strong>Run after restart</strong>. So the scheduled checks for your alerts continue after you restart the phone.</li>
+      </ul>
+
+      <h2 id="sent">4. What is sent to other services</h2>
+      <p>Mausam has no server of its own for weather. The app contacts the public services below directly from your phone. Each service can see your <strong>IP address</strong> and the app's identifier, <code>Mausam/&lt;version&gt; Android (com.fiveskies.weather.glass)</code>. Each handles that under its own privacy policy. All connections use HTTPS.</p>
+      <div class="table-wrap">
+        <table>
+          <caption>Services the app contacts</caption>
+          <thead>
+            <tr><th scope="col">Service</th><th scope="col">What it receives</th><th scope="col">Why</th><th scope="col">When</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://api.met.no/">MET Norway</a><br><small>api.met.no</small></th><td data-label="What it receives">City coordinates (4 decimal places)</td><td data-label="Why">Forecast and sunrise or sunset times</td><td data-label="When">When a city is shown or refreshed, and in background alert checks</td></tr>
+            <tr><th scope="row"><a href="https://wttr.in/">wttr.in</a></th><td data-label="What it receives">City coordinates</td><td data-label="Why">Current reading, rain chance, visibility, gusts</td><td data-label="When">When a city page is open</td></tr>
+            <tr><th scope="row"><a href="https://1weatherapp.com/">1Weather</a></th><td data-label="What it receives">City coordinates</td><td data-label="Why">Current reading, rain chance, other conditions</td><td data-label="When">When a city page is open</td></tr>
+            <tr><th scope="row"><a href="https://open-meteo.com/">Open-Meteo</a><br><small>api.open-meteo.com, air-quality-api.open-meteo.com</small></th><td data-label="What it receives">City coordinates</td><td data-label="Why">Independent model weather and air quality, for comparison</td><td data-label="When">When a city page is open</td></tr>
+            <tr><th scope="row"><a href="https://air.plumelabs.com/">Plume Labs</a></th><td data-label="What it receives">The city's identifier in the page address</td><td data-label="Why">Air quality (AQI, PM2.5)</td><td data-label="When">When a city page is open, and in background checks if you subscribe to air quality alerts</td></tr>
+            <tr><th scope="row"><a href="https://www.rainviewer.com/">RainViewer</a></th><td data-label="What it receives">Map tile requests for the area around the city</td><td data-label="Why">Radar frames and the radar reading at the city centre</td><td data-label="When">When a city page or radar is open</td></tr>
+            <tr><th scope="row"><a href="https://sachet.ndma.gov.in/">NDMA SACHET</a></th><td data-label="What it receives">Nothing about you or your location</td><td data-label="Why">Downloads the public alert feed. Matching to your city happens on your phone</td><td data-label="When">On the dashboard, and in background checks if you subscribe to official alerts</td></tr>
+            <tr><th scope="row"><a href="https://news.google.com/">Google News</a></th><td data-label="What it receives">The city and region name, as search words</td><td data-label="Why">Local headlines</td><td data-label="When">When a city page is open, unless low-data mode is on</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Background checks, which run only if you subscribe to notifications or create a watch, use your <strong>saved cities only</strong>, never your current location.</p>
+
+      <h3>Optional: services you connect yourself</h3>
+      <p>If you enter a personal API key under a provider's <em>Connect</em> option, the app sends that key and the city coordinates to that provider to fetch readings: The Weather Company and Weather Underground (<code>api.weather.com</code>), AccuWeather (<code>dataservice.accuweather.com</code>), MyRadar (<code>api.myradar.dev</code>) or IQAir (<code>api.airvisual.com</code>). Nothing is sent to them unless you enter a key. Removing the key stops it.</p>
+
+      <h3>Optional: provider pages inside the app</h3>
+      <p>The weather providers screen can show a provider's own website inside the app, such as Windy, The Weather Channel, AccuWeather, 1Weather, Weawow, Yahoo Weather, Zoom Earth, Weather Underground, Plume Labs and IQAir, and open others in your browser. These pages load only when you tap to view them. They are run by those companies, who receive your IP address and may use cookies under their own policies. The app blocks location access, and file access, for these pages and allows only HTTPS.</p>
+
+      <h3>Reading the weather brief aloud</h3>
+      <p>The <em>Listen</em> button uses the text-to-speech engine installed on your phone. Depending on that engine and your device settings, the text may be processed by its provider. Mausam does not send it anywhere itself.</p>
+
+      <h3>Sharing</h3>
+      <p>The household digest is an image made on your phone. It leaves the app only when you choose to share it through Android's share sheet, and goes only where you send it.</p>
+
+      <h2 id="ai">5. The optional AI weather brief</h2>
+      <p>The AI weather brief is <strong>off unless you enter a key</strong> in the app (sun button, then <em>AI weather brief</em>). Without a key, the app writes the brief from the readings on your phone and never contacts the services in this section.</p>
+      <p>With a key, the app sends a short summary of what is on your screen to the NIM Gateway at <code>nim-gateway.onrender.com</code>: the conditions, temperature, rain forecast and wind, and the language you chose. The gateway is run by the Mausam developer and hosted on <a href="https://render.com/privacy">Render</a>. It forwards the summary to a model hosted by <a href="https://www.nvidia.com/en-us/about-nvidia/privacy-policy/">NVIDIA</a> and returns one or two sentences.</p>
+      <ul>
+        <li>The summary contains <strong>no coordinates, no city names, no news and no personal details</strong>.</li>
+        <li>The gateway's software does not store the text of requests or replies. It keeps only an in-memory request count per key, to apply a rate limit, and writes error messages to its log.</li>
+        <li>As with any web host, Render and NVIDIA may keep standard server logs, such as request times and IP addresses, under their own policies.</li>
+        <li>The key is sent to the gateway so it can accept your requests, and the app also contacts the gateway's public health address to wake it up.</li>
+      </ul>
+
+      <h2 id="notnot">6. What we do not do</h2>
+      <ul>
+        <li>We do not collect, sell, rent or share your personal data.</li>
+        <li>We do not show ads or use advertising identifiers.</li>
+        <li>We do not use analytics, crash reporting or tracking software. The app contains no third-party code libraries.</li>
+        <li>We do not require an account, and we do not build a profile of you.</li>
+        <li>We do not read your location in the background.</li>
+      </ul>
+
+      <h2 id="control">7. Your choices and deleting data</h2>
+      <ul>
+        <li><strong>Location</strong>: allow or deny it in Android settings at any time. The app works without it.</li>
+        <li><strong>Notifications</strong>: switch each type on or off in the app, or turn them off in Android settings. Each group is also its own Android notification channel.</li>
+        <li><strong>Low-data mode</strong> (sun button) pauses automatic provider, news and AI requests.</li>
+        <li><strong>Keys</strong>: clear a key's field to remove it.</li>
+        <li><strong>Delete everything</strong>: in Android, go to Settings, Apps, Mausam, Storage and choose <em>Clear data</em>, or uninstall the app. Because the developer holds no data about you, there is nothing to delete on our side.</li>
+      </ul>
+
+      <h2 id="security">8. Security</h2>
+      <p>The app allows only encrypted (HTTPS) connections, keeps its data in Android's private app storage, and switches off cloud backup. Keys you enter are stored in that private storage and are not otherwise encrypted, so anyone with access to your unlocked phone or a rooted device could read them. Use a dedicated key with a low limit where you can.</p>
+
+      <h2 id="children">9. Children</h2>
+      <p>Mausam is a general-audience weather app and is not directed to children. It collects no personal information from anyone, including children.</p>
+
+      <h2 id="rights">10. Your rights</h2>
+      <p>Depending on where you live, you may have rights over your personal data, such as to access, correct or delete it. The developer does not collect or hold personal data about you, so there is nothing to provide or delete. For data a weather service holds about requests from your IP address, contact that service using its privacy policy, linked above.</p>
+
+      <h2 id="changes">11. Changes to this policy</h2>
+      <p>If the app's data practices change, this page is updated and the date at the top changes. Significant changes are also noted in the release notes at <a href="https://github.com/upamanyu92/Mausam-android/releases">github.com/upamanyu92/Mausam-android/releases</a>. The full history of this page is public in the repository.</p>
+
+      <h2 id="contact">12. Contact</h2>
+      <p>Questions or concerns about privacy: open an issue at <a href="https://github.com/upamanyu92/Mausam-android/issues">github.com/upamanyu92/Mausam-android/issues</a>. Please do not post personal information in a public issue.</p>
+    </article>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Mausam</span>
+      <ul>
+        <li><a href="./">Home</a></li>
+        <li><a href="https://github.com/upamanyu92/Mausam-android">GitHub</a></li>
+        <li><a href="https://github.com/upamanyu92/Mausam-android/issues">Contact</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

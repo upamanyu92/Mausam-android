@@ -3,7 +3,10 @@ name: Android build
 on:
   push:
     branches: [main]
+    # The website in docs/ is published by GitHub Pages and needs no app build or release.
+    paths-ignore: ['docs/**']
   pull_request:
+    paths-ignore: ['docs/**']
   workflow_dispatch:
 
 permissions:
