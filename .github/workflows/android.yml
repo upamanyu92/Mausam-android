@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # SHA-1 of the upload key registered in the Play Console (App signing). It is a public fingerprint.
+  # Change it if the upload key is reset. CI warns in the release notes when the bundle is signed with another key.
+  PLAY_UPLOAD_SHA1: "0E:D8:45:61:27:15:74:DE:64:F4:5D:C6:BC:BF:7B:14:1A:B0:87:2D"
+
 jobs:
   assemble-debug:
     runs-on: ubuntu-latest
@@ -93,7 +98,12 @@ jobs:
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           APK_SHA=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | sed 's/.*: *//' | tr 'a-f' 'A-F' | sed 's/\(..\)/\1:/g; s/:$//')
           test -n "$AAB_SHA"
+          AAB_SHA1=$(keytool -printcert -jarfile "$AAB" | grep -m1 'SHA1:' | sed 's/.*SHA1: *//')
           echo "fingerprint=$AAB_SHA" >> "$GITHUB_OUTPUT"
+          echo "sha1=$AAB_SHA1" >> "$GITHUB_OUTPUT"
+          # The public certificate (no private key), in the PEM form the Play Console asks for in an upload key reset.
+          keytool -printcert -jarfile "$AAB" -rfc | awk '/BEGIN CERTIFICATE/{p=1} p{print} /END CERTIFICATE/{exit}' > "$RUNNER_TEMP/upload_certificate.pem"
+          test -s "$RUNNER_TEMP/upload_certificate.pem"
           # The bundle and the APK must be signed by the same key.
           test "$AAB_SHA" = "$APK_SHA"
 
@@ -106,6 +116,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.release_build.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           FINGERPRINT: ${{ steps.verify.outputs.fingerprint }}
+          SHA1: ${{ steps.verify.outputs.sha1 }}
         run: |
           if [ "$SIGNING_OK" != "true" ]; then
             TEXT="Release signing: skipped, $SIGNING_PROBLEM."
@@ -117,8 +128,10 @@ jobs:
             TEXT="Release signing: FAILED, $WHY."
           elif [ "$VERIFY_OUTCOME" != "success" ]; then
             TEXT="Release signing: built, but the signature did not verify. The signed files were not published."
+          elif [ "$SHA1" != "$PLAY_UPLOAD_SHA1" ]; then
+            TEXT="Release signing: verified, but this is NOT the key the Play Console expects, so Play will reject the .aab. Signed with SHA-1 $SHA1; Play expects SHA-1 $PLAY_UPLOAD_SHA1. Either put the keystore with the expected key in the four signing secrets, or request an upload key reset in the Play Console and give it the attached upload-certificate.pem. SHA-256: $FINGERPRINT"
           else
-            TEXT="Release signing: verified. The .aab is for Google Play and the .apk is the same build, signed with the upload key. Certificate SHA-256: $FINGERPRINT"
+            TEXT="Release signing: verified, and it matches the Play upload key. The .aab is for Google Play and the .apk is the same build. SHA-1: $SHA1  SHA-256: $FINGERPRINT"
           fi
           echo "$TEXT"
           printf '%s\n' "$TEXT" > "$RUNNER_TEMP/signing-summary.txt"
@@ -140,7 +153,8 @@ jobs:
           if [ "$VERIFY_OUTCOME" = "success" ]; then
             cp app/build/outputs/bundle/release/app-release.aab "Mausam-${TAG}-release.aab"
             cp app/build/outputs/apk/release/app-release.apk "Mausam-${TAG}-release.apk"
-            ASSETS+=("Mausam-${TAG}-release.aab" "Mausam-${TAG}-release.apk")
+            cp "$RUNNER_TEMP/upload_certificate.pem" "Mausam-${TAG}-upload-certificate.pem"
+            ASSETS+=("Mausam-${TAG}-release.aab" "Mausam-${TAG}-release.apk" "Mausam-${TAG}-upload-certificate.pem")
           fi
           {
             printf '%s\n\n' "$COMMIT_MESSAGE"

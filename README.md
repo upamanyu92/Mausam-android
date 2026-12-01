@@ -141,3 +141,10 @@ The project website and the privacy policy are static pages in `docs/`, publishe
 - Privacy policy: https://upamanyu92.github.io/Mausam-android/privacy.html (use this URL in the Play Console)
 
 Edit `docs/privacy.html` whenever the app's data practices change: a new service the app contacts, a new permission, or new data it stores. Update the "Last updated" date at the top. Changes under `docs/` do not trigger an app build or release.
+
+### If the Play Console says the bundle is signed with the wrong key
+
+Play accepts a bundle only if it is signed with the upload key registered for the app. The release notes of every build state the SHA-1 of the certificate it was signed with and whether it matches `PLAY_UPLOAD_SHA1` in `.github/workflows/android.yml`, which holds the fingerprint Play expects. There are two ways to fix a mismatch:
+
+1. **Use the registered key.** Find the keystore whose SHA-1 matches, with `keytool -list -v -keystore your.jks`, and put it in the four signing secrets (`base64 -w0 your.jks` for `ANDROID_KEYSTORE_BASE64` on Linux).
+2. **Reset the upload key.** In the Play Console open the app, then Test and release, Setup, App signing, and choose *Request upload key reset*. Give it the `…-upload-certificate.pem` attached to the latest release. That file is the public certificate only. After Google approves it, update `PLAY_UPLOAD_SHA1` here to the new fingerprint.
