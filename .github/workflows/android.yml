@@ -25,6 +25,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # Optional: bake the NIM Gateway client key into the build. Without the secret the app shows the
+      # readings-based brief. Anything in an APK can be extracted, and these releases are public.
+      - name: Add gateway key if configured
+        env:
+          GATEWAY_KEY: ${{ secrets.NIM_GATEWAY_API_KEY }}
+        run: |
+          if [ -n "$GATEWAY_KEY" ]; then
+            printf '%s' "$GATEWAY_KEY" > app/src/main/assets/gateway_api_key.txt
+            echo "Gateway key added to this build."
+          else
+            echo "No NIM_GATEWAY_API_KEY secret: building without the AI brief."
+          fi
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
 

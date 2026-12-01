@@ -8,3 +8,4 @@ captures/
 .DS_Store
 # Never commit API keys
 app/src/main/assets/nvidia_api_key.txt
+app/src/main/assets/gateway_api_key.txt

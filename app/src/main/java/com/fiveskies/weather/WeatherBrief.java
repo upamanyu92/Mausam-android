@@ -14,10 +14,21 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
+/**
+ * The AI weather brief, generated through the NIM Gateway (https://github.com/upamanyu92/NIM_GATEWAY), which holds
+ * the NVIDIA key server-side. The app only carries a gateway client key, in an asset that is not committed.
+ */
 final class WeatherBrief {
-    static final String MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
-    static final String KEY_ASSET = "nvidia_api_key.txt";
-    private static final String ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
+    /** Gateway alias for nvidia/nemotron-3.5-lightning-30b-a3b. */
+    static final String MODEL = "fast";
+    static final String KEY_ASSET = "gateway_api_key.txt";
+    static final String GATEWAY = "https://nim-gateway.onrender.com";
+    /** Overridable so tests can point at a local gateway. */
+    static String baseUrl = GATEWAY;
+    /** The free Render instance sleeps when idle; after a successful wake-up it is considered awake for a while. */
+    private static final long AWAKE_MS = 8 * 60_000L;
+    private static volatile long awakeUntil;
+    private static volatile Boolean keyPresent;
     private static final String INSTRUCTIONS =
         "Write a concise weather bulletin in plain English, at most two sentences and 45 words. "
         + "Use only the supplied observations and forecasts. Preserve numbers, units and forecast "
@@ -67,34 +78,89 @@ final class WeatherBrief {
         }
     }
 
-    static String generate(Context context, Snapshot snapshot,String language) throws Exception {
-        String key;
-        try (InputStream stream = context.getAssets().open(KEY_ASSET)) {
-            key = readText(stream, 1024).trim();
-        }
-        if (key.isEmpty()) throw new IOException("Missing weather brief credential");
+    /** A failure reported by the gateway. {@code code} is its stable error code, e.g. rate_limited. */
+    static final class GatewayException extends IOException {
+        final int status;
+        final String code;
+        final long retryAfterSeconds;
 
+        GatewayException(int status, String code, String message, long retryAfterSeconds) {
+            super("Gateway " + status + " " + code + ": " + message);
+            this.status = status;
+            this.code = code;
+            this.retryAfterSeconds = retryAfterSeconds;
+        }
+    }
+
+    /** True when this build carries a gateway key. Builds without one keep the offline brief. */
+    static boolean configured(Context context) {
+        Boolean known = keyPresent;
+        if (known != null) return known;
+        boolean present;
+        try (InputStream stream = context.getAssets().open(KEY_ASSET)) {
+            present = !readText(stream, 1024).trim().isEmpty();
+        } catch (IOException missing) {
+            present = false;
+        }
+        keyPresent = present;
+        return present;
+    }
+
+    private static String readKey(Context context) throws IOException {
+        try (InputStream stream = context.getAssets().open(KEY_ASSET)) {
+            String key = readText(stream, 1024).trim();
+            if (key.isEmpty()) throw new IOException("Missing weather brief credential");
+            return key;
+        }
+    }
+
+    /** Wakes the gateway with its public health check so the first brief does not wait for a cold start. */
+    static void warmUp() {
+        if (System.currentTimeMillis() < awakeUntil) return;
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(baseUrl + "/v1/health").openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(75_000); // a sleeping free instance can take about a minute
+            connection.setRequestProperty("User-Agent", AppInfo.USER_AGENT);
+            if (connection.getResponseCode() == 200) awakeUntil = System.currentTimeMillis() + AWAKE_MS;
+        } catch (IOException unavailable) {
+            // The brief simply falls back to the readings-based text.
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    static String generate(Context context, Snapshot snapshot, String language) throws Exception {
+        return generate(readKey(context), snapshot, language);
+    }
+
+    static String generate(String key, Snapshot snapshot, String language) throws Exception {
+        warmUp();
+        String instructions = INSTRUCTIONS.replace("English", language.equals("hi") ? "Hindi in Devanagari"
+            : language.equals("or") ? "Odia in Odia script" : "English");
         byte[] body = new JSONObject()
-            .put("model", MODEL).put("temperature", .2).put("max_tokens", 140).put("stream", false)
-            .put("chat_template_kwargs", new JSONObject().put("enable_thinking", false))
+            .put("model", MODEL).put("thinking", false).put("temperature", .2).put("max_tokens", 140)
             .put("messages", new JSONArray()
-                .put(new JSONObject().put("role", "system").put("content", INSTRUCTIONS.replace("English",language.equals("hi")?"Hindi in Devanagari":language.equals("or")?"Odia in Odia script":"English")))
-                .put(new JSONObject().put("role", "user").put("content", snapshot.facts().toString())))
+                .put(new JSONObject().put("role", "system").put("text", instructions))
+                .put(new JSONObject().put("role", "user").put("text", snapshot.facts().toString())))
             .toString().getBytes(StandardCharsets.UTF_8);
 
-        HttpURLConnection connection = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl + "/v1/chat").openConnection();
         connection.setInstanceFollowRedirects(false);
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(14000);
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(45_000);
         connection.setRequestMethod("POST");
-        connection.setRequestProperty("Authorization", "Bearer " + key);
+        connection.setRequestProperty("X-API-Key", key);
         connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("User-Agent", AppInfo.USER_AGENT);
         connection.setDoOutput(true);
-        connection.setFixedLengthStreamingMode(body.length);
         try {
             try (OutputStream output = connection.getOutputStream()) { output.write(body); }
             int status = connection.getResponseCode();
-            if (status != 200) throw new IOException("Weather brief HTTP " + status);
+            if (status != 200) throw failure(status, connection);
+            awakeUntil = System.currentTimeMillis() + AWAKE_MS;
             try (InputStream response = connection.getInputStream()) {
                 return parse(readText(response, 64_000));
             }
@@ -103,12 +169,41 @@ final class WeatherBrief {
         }
     }
 
+    private static GatewayException failure(int status, HttpURLConnection connection) {
+        String code = "http_" + status, message = "";
+        try (InputStream stream = connection.getErrorStream()) {
+            if (stream != null) {
+                JSONObject error = new JSONObject(readText(stream, 8_000)).optJSONObject("error");
+                if (error != null) {
+                    code = error.optString("code", code);
+                    message = error.optString("message", "");
+                }
+            }
+        } catch (Exception unreadable) {
+            // Keep the generic code.
+        }
+        long retry = 0;
+        try { retry = Long.parseLong(connection.getHeaderField("Retry-After")); } catch (NumberFormatException ignored) { }
+        return new GatewayException(status, code, message, retry);
+    }
+
+    /** How long to wait before asking again, from how the last attempt failed. */
+    static long retryDelayMillis(Exception error) {
+        if (error instanceof GatewayException) {
+            GatewayException gateway = (GatewayException) error;
+            if (gateway.status == 429) return Math.max(30, Math.min(300, gateway.retryAfterSeconds)) * 1000L;
+            // A bad key or a misconfigured gateway will not fix itself soon.
+            if (gateway.status == 401 || gateway.status == 400 || gateway.status == 403 || gateway.status == 503
+                    || "upstream_auth_failed".equals(gateway.code)) return 30 * 60_000L;
+        }
+        return 60_000L;
+    }
+
+    /** Reads the gateway's {"model","content","reasoning","usage"} response. */
     static String parse(String response) throws Exception {
-        JSONObject choice = new JSONObject(response).getJSONArray("choices").getJSONObject(0);
-        JSONObject message = choice.getJSONObject("message");
-        String text = message.isNull("content") ? "" : message.optString("content", "").replaceAll("\\s+", " ").trim();
-        if (text.isEmpty() || text.length() > 390 || !text.matches(".*[.!?।]$") || text.contains("<think>")
-                || !"stop".equals(choice.optString("finish_reason", ""))) {
+        JSONObject json = new JSONObject(response);
+        String text = json.isNull("content") ? "" : json.optString("content", "").replaceAll("\\s+", " ").trim();
+        if (text.isEmpty() || text.length() > 390 || !text.matches(".*[.!?।]$") || text.contains("<think>")) {
             throw new IOException("Incomplete weather brief");
         }
         return text;

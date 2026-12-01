@@ -216,6 +216,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
+        if (!lowData) supplements.execute(() -> { if (WeatherBrief.configured(this)) WeatherBrief.warmUp(); });
         if (!hasLocationPermission() && cities.get(CURRENT_LOCATION).city != null) {
             if (focusedCity == CURRENT_LOCATION) focusedCity = -1;
             changeCity(CURRENT_LOCATION, null);
@@ -1066,7 +1067,8 @@ public final class MainActivity extends Activity {
         String fingerprint = language+"|"+snapshot.fingerprint();
         boolean cached = slot.briefText != null && fingerprint.equals(slot.briefFingerprint)
             && now - slot.briefAt < 30 * 60_000L;
-        if (!lowData && !cached && !briefInFlight && now >= briefRetryAfter && now - slot.briefAttempt >= 5 * 60_000L) {
+        if (!lowData && !cached && !briefInFlight && now >= briefRetryAfter && now - slot.briefAttempt >= 5 * 60_000L
+                && WeatherBrief.configured(this)) {
             requestBrief(slot, city, snapshot, fingerprint, now);
         }
         add(block, label(cached ? slot.briefText : fallback, 14, TEXT, false), 6);
@@ -1083,14 +1085,20 @@ public final class MainActivity extends Activity {
         slot.briefAttempt = now;
         briefWorker.execute(() -> {
             String result;
+            long delay = 60_000L;
             try { result = WeatherBrief.generate(getApplicationContext(), snapshot, requestedLanguage); }
-            catch (Exception ignored) { result = null; }
+            catch (Exception error) {
+                result = null;
+                delay = WeatherBrief.retryDelayMillis(error);
+                android.util.Log.w("Mausam", "Weather brief unavailable: " + error.getMessage());
+            }
             String brief = result;
+            long retryDelay = delay;
             ui.post(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 briefInFlight = false;
                 long finished = System.currentTimeMillis();
-                if (brief == null) briefRetryAfter = finished + 60_000L;
+                if (brief == null) briefRetryAfter = finished + retryDelay;
                 else if (slot.city == city) {
                     slot.briefText = brief;
                     slot.briefFingerprint = fingerprint;
