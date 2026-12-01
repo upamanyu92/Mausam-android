@@ -2195,15 +2195,50 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** The gateway key is pasted here and kept only in this app's private storage. It is never part of the APK. */
+    private void aiBriefKey() {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        field.setHint("Gateway API key");
+        field.setText(prefs.getString(WeatherBrief.KEY_PREF, ""));
+        field.setSelectAllOnFocus(true);
+        dialog().setTitle("AI weather brief")
+            .setMessage("Paste the client key for your NIM Gateway (" + WeatherBrief.GATEWAY + "). It is stored only on this device. "
+                + "Without a key, the brief is built from the readings. Clear the field to remove the key.")
+            .setView(field).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, which) -> {
+                String key = field.getText().toString().trim();
+                if (key.isEmpty()) {
+                    prefs.edit().remove(WeatherBrief.KEY_PREF).apply();
+                    message("Key removed. The brief uses the readings only.");
+                } else {
+                    prefs.edit().putString(WeatherBrief.KEY_PREF, key).apply();
+                    briefRetryAfter = 0;
+                    for (CitySlot slot : cities) slot.briefAttempt = 0;
+                    message("Key saved. Checking it with the gateway…");
+                    supplements.execute(() -> {
+                        String result;
+                        try { result = WeatherBrief.verify(key) ? "The gateway accepted the key." : "The gateway rejected that key."; }
+                        catch (Exception unreachable) { result = "Saved, but the gateway could not be reached to check it."; }
+                        String text = result;
+                        runOnUiThread(() -> { if (!isDestroyed()) message(text); });
+                    });
+                }
+                render(true);
+            }).show();
+    }
+
     private void settings() {
         int subscribed=new AlertSettings(this).count();
         String[] modes={"Follow conditions","Day sky","Night sky","Low-data mode · "+(lowData?"on":"off"),"Brief language · "+language,
-            "Notifications · "+(subscribed==0?"off":subscribed+" on")};
+            "Notifications · "+(subscribed==0?"off":subscribed+" on"),
+            "AI weather brief · "+(WeatherBrief.configured(this)?"key saved":"no key")};
         dialog().setTitle("Appearance & data").setItems(modes,(d,i)->{
             if(i<3){prefs.edit().putInt("appearance",i).apply();recreate();}
             else if(i==3){lowData=!lowData;prefs.edit().putBoolean("low_data",lowData).apply();panel.close();refresh(false);}
             else if(i==4) chooseLanguage();
-            else notificationSettings();
+            else if(i==5) notificationSettings();
+            else aiBriefKey();
         }).show();
     }
     private void chooseLanguage() {

@@ -16,19 +16,20 @@ import java.util.Locale;
 
 /**
  * The AI weather brief, generated through the NIM Gateway (https://github.com/upamanyu92/NIM_GATEWAY), which holds
- * the NVIDIA key server-side. The app only carries a gateway client key, in an asset that is not committed.
+ * the NVIDIA key server-side. The app ships with no key. The user pastes a gateway client key in the app and it is
+ * kept in the app's private preferences on that device only.
  */
 final class WeatherBrief {
     /** Gateway alias for nvidia/nemotron-3.5-lightning-30b-a3b. */
     static final String MODEL = "fast";
-    static final String KEY_ASSET = "gateway_api_key.txt";
+    /** Preference holding the user's gateway client key (in the app's private "weather" preferences). */
+    static final String KEY_PREF = "gateway_key";
     static final String GATEWAY = "https://nim-gateway.onrender.com";
     /** Overridable so tests can point at a local gateway. */
     static String baseUrl = GATEWAY;
     /** The free Render instance sleeps when idle; after a successful wake-up it is considered awake for a while. */
     private static final long AWAKE_MS = 8 * 60_000L;
     private static volatile long awakeUntil;
-    private static volatile Boolean keyPresent;
     private static final String INSTRUCTIONS =
         "Write a concise weather bulletin in plain English, at most two sentences and 45 words. "
         + "Use only the supplied observations and forecasts. Preserve numbers, units and forecast "
@@ -92,25 +93,34 @@ final class WeatherBrief {
         }
     }
 
-    /** True when this build carries a gateway key. Builds without one keep the offline brief. */
-    static boolean configured(Context context) {
-        Boolean known = keyPresent;
-        if (known != null) return known;
-        boolean present;
-        try (InputStream stream = context.getAssets().open(KEY_ASSET)) {
-            present = !readText(stream, 1024).trim().isEmpty();
-        } catch (IOException missing) {
-            present = false;
-        }
-        keyPresent = present;
-        return present;
+    private static String storedKey(Context context) {
+        return context.getSharedPreferences("weather", Context.MODE_PRIVATE).getString(KEY_PREF, "").trim();
     }
 
+    /** True when the user has entered a gateway key. Without one the app keeps the readings-based brief. */
+    static boolean configured(Context context) { return !storedKey(context).isEmpty(); }
+
     private static String readKey(Context context) throws IOException {
-        try (InputStream stream = context.getAssets().open(KEY_ASSET)) {
-            String key = readText(stream, 1024).trim();
-            if (key.isEmpty()) throw new IOException("Missing weather brief credential");
-            return key;
+        String key = storedKey(context);
+        if (key.isEmpty()) throw new IOException("Missing weather brief credential");
+        return key;
+    }
+
+    /** Checks a key against the gateway without generating anything: 200 means accepted, 401 means rejected. */
+    static boolean verify(String key) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl + "/v1/models").openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(75_000);
+            connection.setRequestProperty("X-API-Key", key);
+            connection.setRequestProperty("User-Agent", AppInfo.USER_AGENT);
+            int status = connection.getResponseCode();
+            if (status == 200) return true;
+            if (status == 401) return false;
+            throw failure(status, connection);
+        } finally {
+            connection.disconnect();
         }
     }
 
