@@ -148,3 +148,7 @@ Play accepts a bundle only if it is signed with the upload key registered for th
 
 1. **Use the registered key.** Find the keystore whose SHA-1 matches, with `keytool -list -v -keystore your.jks`, and put it in the four signing secrets (`base64 -w0 your.jks` for `ANDROID_KEYSTORE_BASE64` on Linux).
 2. **Reset the upload key.** In the Play Console open the app, then Test and release, Setup, App signing, and choose *Request upload key reset*. Give it the `…-upload-certificate.pem` attached to the latest release. That file is the public certificate only. After Google approves it, update `PLAY_UPLOAD_SHA1` here to the new fingerprint.
+
+## Release playbook (agent skill)
+
+`.claude/skills/android-app-to-play-store/` is a playbook for taking this app, or another native Android app, from a commit to the Play Store: verifying UI with the CI emulator, per-commit releases, signing the bundle, the privacy policy and website, the Play Console steps, and a list of every problem hit along the way. Claude Code loads it automatically in this repository. To use it in other projects, copy the folder to `~/.claude/skills/`.

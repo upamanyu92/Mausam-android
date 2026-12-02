@@ -1,0 +1,58 @@
+// Drop-in pieces for app/build.gradle (Groovy). Proven on Android Gradle Plugin 8.7 with Gradle 8.9.
+// They give: a fixed debug key (every CI build installs over the last one), a release key read from
+// environment variables (so no secret is ever in the repo), and a versionCode that rises with each CI run.
+//
+// Create the committed debug keystore once (public on purpose, debug builds only, never used for Play):
+//   keytool -genkeypair -keystore app/debug.keystore -storepass android -keypass android -alias androiddebugkey \
+//     -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=App Debug,O=App,C=US"
+// Replace com.example.app and the base versionCode (18 here) with your own.
+
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.example.app'
+    compileSdk 35
+    // One fixed debug key shared by every CI build, so each release installs over the previous one.
+    // It is public on purpose and only for debug builds; Play uploads use a separate private upload key.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        // The private upload key for Google Play. Nothing secret lives in this repository: CI decodes the keystore
+        // from a secret and passes its path and passwords as environment variables. Without them the release
+        // build is left unsigned instead of failing, so debug builds and pull requests are unaffected.
+        release {
+            def path = System.getenv('ANDROID_KEYSTORE_PATH') ?: project.findProperty('ANDROID_KEYSTORE_PATH')
+            if (path) {
+                storeFile file(path)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: project.findProperty('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: project.findProperty('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: project.findProperty('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    defaultConfig {
+        applicationId 'com.example.app'
+        minSdk 26
+        targetSdk 35
+        // Rises with every CI run so each build is a valid update of the last one.
+        versionCode 18 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        versionName '2.7'
+    }
+    buildTypes {
+        release {
+            // Signed only when the release keystore was provided (see signingConfigs.release).
+            if (System.getenv('ANDROID_KEYSTORE_PATH') ?: project.findProperty('ANDROID_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
